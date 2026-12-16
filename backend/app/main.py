@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select, text
 
 from app.auth.security import hash_password
 from app.config import (
@@ -19,6 +19,23 @@ from app.config import (
 from app.db.database import Base, SessionLocal, engine
 from app.db.models import User
 from app.routers import auth, customers, statements
+
+
+def _ensure_schema_migrations() -> None:
+    """Safely add new columns to existing SQLite/PostgreSQL databases."""
+    inspector = inspect(engine)
+    if "customers" not in inspector.get_table_names():
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("customers")}
+    with engine.begin() as conn:
+        if "city" not in existing_cols:
+            conn.execute(text("ALTER TABLE customers ADD COLUMN city VARCHAR(80)"))
+        if "is_archived" not in existing_cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE customers ADD COLUMN is_archived BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+            )
 
 
 def _bootstrap_admin_from_env() -> None:
@@ -41,6 +58,7 @@ def _bootstrap_admin_from_env() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _ensure_schema_migrations()
     _bootstrap_admin_from_env()
     yield
 

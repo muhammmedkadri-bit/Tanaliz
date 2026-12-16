@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -31,9 +32,17 @@ router = APIRouter(prefix="/api", tags=["customers"])
 class UpdateCustomerRequest(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=255)
     vkn: Optional[str] = Field(None, max_length=32)
+    city: Optional[str] = Field(None, max_length=80)
+    clear_city: bool = False
+    is_archived: Optional[bool] = None
     credit_limit: Optional[Decimal] = Field(None, ge=0)
     clear_credit_limit: bool = False
     notes: Optional[str] = None
+
+
+class BulkActionRequest(BaseModel):
+    customer_ids: list[int] = Field(..., min_length=1)
+    action: Literal["archive", "unarchive", "delete"]
 
 
 def _customer_summary_dict(db: Session, customer: Customer) -> dict:
@@ -43,6 +52,8 @@ def _customer_summary_dict(db: Session, customer: Customer) -> dict:
         "name": customer.name,
         "vkn": customer.vkn,
         "address": customer.address,
+        "city": customer.city,
+        "is_archived": bool(customer.is_archived),
         "currency": customer.currency,
         "credit_limit": float(customer.credit_limit) if customer.credit_limit is not None else None,
         "credit_limit_status": score.credit_limit_status,
@@ -71,13 +82,43 @@ def _customer_summary_dict(db: Session, customer: Customer) -> dict:
     }
 
 
+def _compute_city_averages(summaries: list[dict]) -> list[dict]:
+    grouped: dict[str, list[dict]] = defaultdict(list)
+    for s in summaries:
+        city_name = s.get("city") or "Belirtilmemiş"
+        grouped[city_name].append(s)
+
+    result: list[dict] = []
+    for city_name, items in grouped.items():
+        cnt = len(items)
+        avg_score = round(sum(x["score_out_of_10"] for x in items) / cnt, 2)
+        avg_days = round(sum(x["blended_debt_days"] for x in items) / cnt, 1)
+        total_open = round(sum(x["open_debt_amount"] for x in items), 2)
+        total_sales = round(sum(x["satis_faturasi_tutari"] for x in items), 2)
+        result.append(
+            {
+                "city": city_name,
+                "customer_count": cnt,
+                "avg_score_out_of_10": avg_score,
+                "avg_blended_debt_days": avg_days,
+                "total_open_receivable": total_open,
+                "total_sales": total_sales,
+            }
+        )
+    result.sort(key=lambda r: (-r["customer_count"], r["city"]))
+    return result
+
+
 @router.get("/dashboard/summary")
 def dashboard_summary(
     _: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    customers = db.execute(select(Customer).order_by(Customer.name.asc())).scalars().all()
-    summaries = [_customer_summary_dict(db, c) for c in customers]
+    all_customers = db.execute(select(Customer).order_by(Customer.name.asc())).scalars().all()
+    active_customers = [c for c in all_customers if not c.is_archived]
+    archived_count = len(all_customers) - len(active_customers)
+
+    summaries = [_customer_summary_dict(db, c) for c in active_customers]
 
     total_open = sum(s["open_debt_amount"] for s in summaries)
     total_sales = sum(s["satis_faturasi_tutari"] for s in summaries)
@@ -105,15 +146,16 @@ def dashboard_summary(
         .scalars()
         .all()
     )
-    customer_names = {c.id: c.name for c in customers}
+    customer_names = {c.id: c.name for c in all_customers}
 
-    risk_Watchlist = sorted(
+    risk_watchlist = sorted(
         summaries,
         key=lambda x: (x["score_out_of_10"], -x["open_debt_amount"]),
     )[:5]
 
     return {
         "total_customers": len(summaries),
+        "archived_count": archived_count,
         "total_open_receivable": round(total_open, 2),
         "total_sales": round(total_sales, 2),
         "total_collections": round(total_collections, 2),
@@ -121,7 +163,8 @@ def dashboard_summary(
         "limit_exceeded_count": limit_exceeded,
         "limit_warning_count": limit_warning,
         "grade_distribution": grade_counts,
-        "risk_watchlist": risk_Watchlist,
+        "city_averages": _compute_city_averages(summaries),
+        "risk_watchlist": risk_watchlist,
         "recent_uploads": [
             {
                 "id": u.id,
@@ -140,11 +183,51 @@ def dashboard_summary(
 
 @router.get("/customers")
 def list_customers(
+    include_archived: bool = True,
     _: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    customers = db.execute(select(Customer).order_by(Customer.name.asc())).scalars().all()
+    stmt = select(Customer).order_by(Customer.name.asc())
+    if not include_archived:
+        stmt = stmt.where(Customer.is_archived == False)  # noqa: E712
+    customers = db.execute(stmt).scalars().all()
     return [_customer_summary_dict(db, c) for c in customers]
+
+
+@router.post("/customers/bulk-action")
+def bulk_customer_action(
+    payload: BulkActionRequest,
+    user: User = Depends(require_roles("admin", "analyst")),
+    db: Session = Depends(get_db),
+):
+    if payload.action == "delete" and user.role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Müşteri silme işlemi yalnızca yönetici yetkisiyle yapılabilir.",
+        )
+
+    targets = (
+        db.execute(select(Customer).where(Customer.id.in_(payload.customer_ids)))
+        .scalars()
+        .all()
+    )
+    if not targets:
+        raise HTTPException(status_code=404, detail="Seçili müşteriler bulunamadı.")
+
+    affected = 0
+    for c in targets:
+        if payload.action == "archive":
+            c.is_archived = True
+            affected += 1
+        elif payload.action == "unarchive":
+            c.is_archived = False
+            affected += 1
+        elif payload.action == "delete":
+            db.delete(c)
+            affected += 1
+
+    db.commit()
+    return {"action": payload.action, "affected_count": affected}
 
 
 @router.get("/customers/{customer_id}")
@@ -158,6 +241,38 @@ def get_customer_detail(
         raise HTTPException(status_code=404, detail="Müşteri bulunamadı.")
 
     statement, fifo, stats, score = build_customer_analytics(db, customer)
+
+    city_benchmark = None
+    if customer.city:
+        peers = (
+            db.execute(
+                select(Customer).where(
+                    Customer.city == customer.city,
+                    Customer.is_archived == False,  # noqa: E712
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if peers:
+            peer_summaries = [_customer_summary_dict(db, p) for p in peers]
+            city_benchmark = {
+                "city": customer.city,
+                "customer_count": len(peer_summaries),
+                "avg_score_out_of_10": round(
+                    sum(x["score_out_of_10"] for x in peer_summaries)
+                    / len(peer_summaries),
+                    2,
+                ),
+                "avg_blended_debt_days": round(
+                    sum(x["blended_debt_days"] for x in peer_summaries)
+                    / len(peer_summaries),
+                    1,
+                ),
+                "total_open_receivable": round(
+                    sum(x["open_debt_amount"] for x in peer_summaries), 2
+                ),
+            }
 
     snapshots = (
         db.execute(
@@ -184,6 +299,8 @@ def get_customer_detail(
             "name": customer.name,
             "vkn": customer.vkn,
             "address": customer.address,
+            "city": customer.city,
+            "is_archived": bool(customer.is_archived),
             "currency": customer.currency,
             "credit_limit": (
                 float(customer.credit_limit)
@@ -193,6 +310,7 @@ def get_customer_detail(
             "notes": customer.notes,
             "created_at": customer.created_at.isoformat(),
         },
+        "city_benchmark": city_benchmark,
         "reconciliation": statement.reconciliation.model_dump(mode="json"),
         "statistics": stats.model_dump(mode="json"),
         "fifo": {
@@ -274,6 +392,12 @@ def update_customer(
     if payload.vkn is not None:
         clean_vkn = payload.vkn.strip() or None
         customer.vkn = clean_vkn
+    if payload.clear_city:
+        customer.city = None
+    elif payload.city is not None:
+        customer.city = payload.city.strip() or None
+    if payload.is_archived is not None:
+        customer.is_archived = payload.is_archived
     if payload.notes is not None:
         customer.notes = payload.notes
     if payload.clear_credit_limit:

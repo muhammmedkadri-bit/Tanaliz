@@ -33,11 +33,40 @@ from app.db.models import (
 )
 
 
+TURKISH_PROVINCES = [
+    "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Aksaray", "Amasya", "Ankara",
+    "Antalya", "Ardahan", "Artvin", "Aydın", "Balıkesir", "Bartın", "Batman",
+    "Bayburt", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa",
+    "Çanakkale", "Çankırı", "Çorum", "Denizli", "Diyarbakır", "Düzce", "Edirne",
+    "Elazığ", "Erzincan", "Erzurum", "Eskişehir", "Gaziantep", "Giresun",
+    "Gümüşhane", "Hakkari", "Hatay", "Iğdır", "Isparta", "İstanbul", "İzmir",
+    "Kahramanmaraş", "Karabük", "Karaman", "Kars", "Kastamonu", "Kayseri",
+    "Kırıkkale", "Kırklareli", "Kırşehir", "Kilis", "Kocaeli", "Konya", "Kütahya",
+    "Malatya", "Manisa", "Mardin", "Mersin", "Muğla", "Muş", "Nevşehir", "Niğde",
+    "Ordu", "Osmaniye", "Rize", "Sakarya", "Samsun", "Siirt", "Sinop", "Sivas",
+    "Şanlıurfa", "Şırnak", "Tekirdağ", "Tokat", "Trabzon", "Tunceli", "Uşak",
+    "Van", "Yalova", "Yozgat", "Zonguldak",
+]
+
+
 def normalize_name(name: str) -> str:
     cleaned = name.strip().lower()
     tr_map = str.maketrans("çğıöşüı", "cgiosui")
     cleaned = cleaned.translate(tr_map)
     return re.sub(r"\s+", " ", cleaned)
+
+
+def detect_turkish_city(*texts: Optional[str]) -> Optional[str]:
+    """Detect an exact Turkish province name from address or customer name."""
+    combined = " ".join(t for t in texts if t)
+    if not combined:
+        return None
+    norm_combined = f" {normalize_name(re.sub(r'[^0-9A-Za-zÇĞİÖŞÜçğıöşüIı]+', ' ', combined))} "
+    for prov in sorted(TURKISH_PROVINCES, key=len, reverse=True):
+        norm_prov = normalize_name(prov)
+        if f" {norm_prov} " in norm_combined:
+            return prov
+    return None
 
 
 def _tx_base_signature(
@@ -240,6 +269,7 @@ def ingest_statement_pdf(
                 select(Customer).where(Customer.normalized_name == norm)
             ).scalar_one_or_none()
 
+    detected_city = detect_turkish_city(parsed.customer_address, parsed.customer_name)
     is_new_customer = customer is None
     if customer is None:
         customer = Customer(
@@ -247,6 +277,7 @@ def ingest_statement_pdf(
             normalized_name=normalize_name(parsed.customer_name),
             vkn=parsed.customer_vkn,
             address=parsed.customer_address,
+            city=detected_city,
             currency=parsed.currency,
         )
         db.add(customer)
@@ -256,6 +287,8 @@ def ingest_statement_pdf(
             customer.vkn = parsed.customer_vkn
         if parsed.customer_address and not customer.address:
             customer.address = parsed.customer_address
+        if detected_city and not customer.city:
+            customer.city = detected_city
 
     upload = StatementUpload(
         customer_id=customer.id,

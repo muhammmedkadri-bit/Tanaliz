@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  Archive,
+  ArchiveRestore,
   ArrowRight,
   Award,
   Building2,
   FileUp,
   Home,
   LogOut,
+  MapPin,
   Menu,
   Search,
   ShieldCheck,
+  Trash2,
   Users,
   Wallet,
   X,
@@ -59,7 +63,12 @@ export function App() {
 
   const [searchQuery, setSearchQuery] = useState('')
   const [gradeFilter, setGradeFilter] = useState('ALL')
+  const [cityFilter, setCityFilter] = useState('ALL')
+  const [archiveView, setArchiveView] = useState<'active' | 'archived'>('active')
   const [sortOption, setSortOption] = useState<SortOption>('score_asc')
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [showCityStats, setShowCityStats] = useState(false)
 
   const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 
@@ -178,15 +187,30 @@ export function App() {
   }
 
   const canUpload = user.role === 'admin' || user.role === 'analyst'
+  const isAdmin = user.role === 'admin'
+
+  const activeCustomersCount = customers.filter((c) => !c.is_archived).length
+  const archivedCustomersCount = customers.length - activeCustomersCount
+
+  const availableCities = Array.from(
+    new Set(customers.map((c) => c.city).filter((x): x is string => Boolean(x)))
+  ).sort((a, b) => collator.compare(a, b))
 
   const filteredCustomers = customers
     .filter((c) => {
+      if (archiveView === 'active' && c.is_archived) return false
+      if (archiveView === 'archived' && !c.is_archived) return false
       if (gradeFilter !== 'ALL' && c.risk_grade !== gradeFilter) return false
+      if (cityFilter !== 'ALL') {
+        if (cityFilter === 'NONE' && c.city !== null) return false
+        if (cityFilter !== 'NONE' && c.city !== cityFilter) return false
+      }
       if (searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase()
         const matchName = c.name.toLowerCase().includes(q)
         const matchVkn = (c.vkn ?? '').toLowerCase().includes(q)
-        if (!matchName && !matchVkn) return false
+        const matchCity = (c.city ?? '').toLowerCase().includes(q)
+        if (!matchName && !matchVkn && !matchCity) return false
       }
       return true
     })
@@ -206,6 +230,45 @@ export function App() {
           return collator.compare(a.name, b.name)
       }
     })
+
+  function toggleSelectCustomer(id: number) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }
+
+  function toggleSelectAllFiltered() {
+    const visibleIds = filteredCustomers.map((c) => c.id)
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id))
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)))
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])))
+    }
+  }
+
+  async function handleBulkAction(action: 'archive' | 'unarchive' | 'delete') {
+    if (selectedIds.length === 0) return
+    if (
+      action === 'delete' &&
+      !window.confirm(
+        `Seçili ${selectedIds.length} müşteriyi ve tüm ekstre geçmişini kalıcı olarak silmek istediğinize emin misiniz?`
+      )
+    ) {
+      return
+    }
+    setBulkBusy(true)
+    try {
+      await api.bulkCustomerAction(selectedIds, action)
+      setSelectedIds([])
+      setRefreshCounter((c) => c + 1)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Toplu işlem başarısız.')
+    } finally {
+      setBulkBusy(false)
+    }
+  }
 
   const navItems: { id: NavSection; label: string; icon: typeof Home; hidden?: boolean }[] = [
     { id: 'home', label: 'Ana Sayfa', icon: Home },
@@ -285,7 +348,7 @@ export function App() {
                     <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{item.label}</span>
                   </span>
-                  {item.id === 'customers' && customers.length > 0 && (
+                  {item.id === 'customers' && activeCustomersCount > 0 && (
                     <span
                       className={`text-[11px] px-1.5 py-0.5 rounded font-semibold tabular-nums ${
                         isActive
@@ -293,7 +356,7 @@ export function App() {
                           : 'bg-neutral-100 text-neutral-600'
                       }`}
                     >
-                      {customers.length}
+                      {activeCustomersCount}
                     </span>
                   )}
                 </button>
@@ -729,35 +792,83 @@ export function App() {
             </div>
           ) : (
             /* MÜŞTERİLER: 4-Column Modern Red-Borderline Customer Cards Grid (4x500 capable) */
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-                    Müşteriler ({filteredCustomers.length})
-                  </h1>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Detaylı FIFO analizi, 10 üzerinden puan kırılımı ve risk limiti için kart seçin
-                  </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div>
+                    <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+                      Müşteriler ({filteredCustomers.length})
+                    </h1>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Detaylı FIFO analizi, şehir ortalaması ve risk limiti için kart seçin
+                    </p>
+                  </div>
+
+                  {/* Active vs Archived Toggle */}
+                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setArchiveView('active')
+                        setSelectedIds([])
+                      }}
+                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                        archiveView === 'active'
+                          ? 'bg-[#e60000] text-white'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      Aktif ({activeCustomersCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setArchiveView('archived')
+                        setSelectedIds([])
+                      }}
+                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                        archiveView === 'archived'
+                          ? 'bg-[#e60000] text-white'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      Arşiv ({archivedCustomersCount})
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <search className="flex flex-wrap items-center gap-2">
                     <div className="relative">
                       <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="search"
                         aria-label="Müşteri ara"
-                        placeholder="Müşteri adı veya VKN..."
+                        placeholder="Müşteri, şehir veya VKN..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="rounded-lg border border-neutral-300 bg-white pl-9 pr-3 py-2 text-xs w-56"
+                        className="rounded-lg border border-neutral-300 bg-white pl-9 pr-3 py-2 text-xs w-52"
                       />
                     </div>
+                    <select
+                      aria-label="Şehir filtresi"
+                      value={cityFilter}
+                      onChange={(e) => setCityFilter(e.target.value)}
+                      className="rounded-lg border border-neutral-300 px-2.5 py-2 text-xs bg-white"
+                    >
+                      <option value="ALL">Tüm Şehirler</option>
+                      {availableCities.map((ct) => (
+                        <option key={ct} value={ct}>
+                          {ct}
+                        </option>
+                      ))}
+                      <option value="NONE">Şehir Belirtilmemiş</option>
+                    </select>
                     <select
                       aria-label="Risk sınıfı filtresi"
                       value={gradeFilter}
                       onChange={(e) => setGradeFilter(e.target.value)}
-                      className="rounded-lg border border-neutral-300 px-3 py-2 text-xs bg-white"
+                      className="rounded-lg border border-neutral-300 px-2.5 py-2 text-xs bg-white"
                     >
                       <option value="ALL">Tüm Sınıflar</option>
                       <option value="A">Sınıf A (8.5–10)</option>
@@ -770,16 +881,30 @@ export function App() {
                       aria-label="Sıralama ölçütü"
                       value={sortOption}
                       onChange={(e) => setSortOption(e.target.value as SortOption)}
-                      className="rounded-lg border border-neutral-300 px-3 py-2 text-xs bg-white"
+                      className="rounded-lg border border-neutral-300 px-2.5 py-2 text-xs bg-white"
                     >
-                      <option value="score_asc">Puan: Düşükten Yükseğe</option>
-                      <option value="score_desc">Puan: Yüksekten Düşüğe</option>
+                      <option value="score_asc">Puan: Düşük → Yüksek</option>
+                      <option value="score_desc">Puan: Yüksek → Düşük</option>
                       <option value="balance_desc">Açık Bakiye: En Yüksek</option>
                       <option value="sales_desc">Satış Cirosu: En Yüksek</option>
                       <option value="days_desc">Eritme Hızı: En Yavaş</option>
                       <option value="name_asc">İsim: A → Z</option>
                     </select>
                   </search>
+
+                  {summary && summary.city_averages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCityStats((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                        showCityStats
+                          ? 'border-[#e60000] bg-[#fff5f5] text-[#e60000]'
+                          : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50'
+                      }`}
+                    >
+                      <MapPin className="w-3.5 h-3.5" /> Şehir Ortalamaları
+                    </button>
+                  )}
 
                   {canUpload && (
                     <button
@@ -796,25 +921,144 @@ export function App() {
                 </div>
               </div>
 
+              {/* City Averages Strip */}
+              {showCityStats && summary && summary.city_averages.length > 0 && (
+                <section className="bg-white rounded-xl border border-[#e60000]/25 p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+                      Şehir Bazlı Performans Ortalamaları (Aktif Cariler)
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowCityStats(false)}
+                      className="text-xs text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                    >
+                      Kapat
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+                    {summary.city_averages.map((ca) => (
+                      <button
+                        key={ca.city}
+                        type="button"
+                        onClick={() =>
+                          setCityFilter(ca.city === 'Belirtilmemiş' ? 'NONE' : ca.city)
+                        }
+                        className="text-left rounded-lg border border-neutral-200 hover:border-[#e60000] p-3 transition-colors cursor-pointer bg-neutral-50/50"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-neutral-900 truncate">
+                            {ca.city}
+                          </span>
+                          <span className="text-xs font-extrabold text-[#e60000] tabular-nums">
+                            {ca.avg_score_out_of_10.toFixed(2)}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 mt-1 tabular-nums">
+                          {ca.customer_count} cari • {ca.avg_blended_debt_days.toFixed(1)} gün
+                        </p>
+                        <p className="text-[11px] font-semibold text-neutral-700 tabular-nums">
+                          Alacak: {formatMoney(ca.total_open_receivable)}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Multi-Select & Bulk Action Toolbar */}
+              {canUpload && filteredCustomers.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-neutral-200 px-4 py-2.5 text-xs">
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-2 font-semibold text-neutral-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={
+                          filteredCustomers.length > 0 &&
+                          filteredCustomers.every((c) => selectedIds.includes(c.id))
+                        }
+                        onChange={toggleSelectAllFiltered}
+                        className="w-4 h-4 accent-[#e60000] rounded cursor-pointer"
+                      />
+                      <span>Tümünü Seç ({filteredCustomers.length})</span>
+                    </label>
+                    {selectedIds.length > 0 && (
+                      <span className="font-bold text-[#e60000] tabular-nums">
+                        {selectedIds.length} müşteri seçildi
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedIds.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {archiveView === 'active' ? (
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={() => void handleBulkAction('archive')}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
+                        >
+                          <Archive className="w-3.5 h-3.5" /> Seçilenleri Arşivle
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={() => void handleBulkAction('unarchive')}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
+                        >
+                          <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
+                        </button>
+                      )}
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={() => void handleBulkAction('delete')}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3 py-1.5 font-semibold text-white cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Seçilenleri Sil
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIds([])}
+                        className="text-neutral-500 hover:text-neutral-900 px-2 py-1 cursor-pointer"
+                      >
+                        Temizle
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {filteredCustomers.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-dashed border-[#e60000]/30 p-12 text-center text-sm text-neutral-500">
-                  Kriterlere uyan müşteri carisi bulunamadı.
+                  {archiveView === 'archived'
+                    ? 'Arşivlenmiş müşteri bulunmuyor.'
+                    : 'Kriterlere uyan müşteri carisi bulunamadı.'}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {filteredCustomers.map((c) => {
                     const lBadge = limitStatusBadge(c.credit_limit_status)
+                    const isSelected = selectedIds.includes(c.id)
                     return (
-                      <button
+                      <article
                         key={c.id}
-                        type="button"
                         onClick={() => openCustomerDetail(c.id)}
-                        className="group relative overflow-hidden bg-white rounded-xl border border-[#e60000]/30 hover:border-[#e60000] p-5 text-left transition-all hover:shadow-md flex flex-col justify-between gap-4 cursor-pointer"
+                        className={`group relative overflow-hidden bg-white rounded-xl border p-5 text-left transition-all hover:shadow-md flex flex-col justify-between gap-4 cursor-pointer ${
+                          isSelected
+                            ? 'border-[#e60000] ring-2 ring-[#e60000]/30 bg-[#fff5f5]/30'
+                            : 'border-[#e60000]/35 hover:border-[#e60000]'
+                        }`}
                       >
                         {/* Top subtle red bar on hover */}
                         <span
                           aria-hidden="true"
-                          className="absolute inset-x-0 top-0 h-0.5 bg-[#e60000]/70 group-hover:h-1 transition-all"
+                          className="absolute inset-x-0 top-0 h-0.5 bg-[#e60000]/75 group-hover:h-1 transition-all"
                         />
 
                         {/* Left half blurred red company icon watermark */}
@@ -826,13 +1070,38 @@ export function App() {
                         {/* Foreground content */}
                         <div className="relative z-10 space-y-4">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <h2 className="text-sm font-bold text-neutral-900 line-clamp-2 leading-snug group-hover:text-[#e60000] transition-colors">
-                                {c.name}
-                              </h2>
-                              <p className="text-[11px] text-neutral-500 mt-1 tabular-nums">
-                                {c.vkn ? `VKN: ${c.vkn}` : 'VKN yok'} • {c.tx_count} işlem
-                              </p>
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              {canUpload && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${c.name} seç`}
+                                  checked={isSelected}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={() => toggleSelectCustomer(c.id)}
+                                  className="mt-0.5 w-4 h-4 accent-[#e60000] rounded shrink-0 cursor-pointer"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    openCustomerDetail(c.id)
+                                  }}
+                                  className="text-left text-sm font-extrabold text-[#e60000] hover:underline line-clamp-2 leading-snug cursor-pointer"
+                                >
+                                  {c.name}
+                                </button>
+                                <p className="text-[11px] text-neutral-500 mt-1 tabular-nums flex flex-wrap items-center gap-x-2">
+                                  <span>{c.vkn ? `VKN: ${c.vkn}` : 'VKN yok'}</span>
+                                  <span>• {c.tx_count} işlem</span>
+                                  {c.city && (
+                                    <span className="inline-flex items-center gap-0.5 text-neutral-700 font-medium">
+                                      • <MapPin className="w-3 h-3 text-[#e60000]" /> {c.city}
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
                             </div>
                             <div className="flex flex-col items-end shrink-0">
                               <span
@@ -904,7 +1173,7 @@ export function App() {
                             Detay <ArrowRight className="w-3.5 h-3.5" />
                           </span>
                         </div>
-                      </button>
+                      </article>
                     )
                   })}
                 </div>

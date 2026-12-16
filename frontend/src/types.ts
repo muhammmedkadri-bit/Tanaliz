@@ -13,6 +13,8 @@ export interface CustomerSummary {
   name: string
   vkn: string | null
   address: string | null
+  city: string | null
+  is_archived: boolean
   currency: string
   credit_limit: number | null
   credit_limit_status: 'TANIMSIZ' | 'NORMAL' | 'UYARI' | 'ASILDI'
@@ -36,8 +38,18 @@ export interface CustomerSummary {
   updated_at: string | null
 }
 
+export interface CityAverage {
+  city: string
+  customer_count: number
+  avg_score_out_of_10: number
+  avg_blended_debt_days: number
+  total_open_receivable: number
+  total_sales: number
+}
+
 export interface DashboardSummary {
   total_customers: number
+  archived_count: number
   total_open_receivable: number
   total_sales: number
   total_collections: number
@@ -45,6 +57,7 @@ export interface DashboardSummary {
   limit_exceeded_count: number
   limit_warning_count: number
   grade_distribution: Record<string, number>
+  city_averages: CityAverage[]
   risk_watchlist: CustomerSummary[]
   recent_uploads: {
     id: number
@@ -84,11 +97,14 @@ export interface CustomerDetail {
     name: string
     vkn: string | null
     address: string | null
+    city: string | null
+    is_archived: boolean
     currency: string
     credit_limit: number | null
     notes: string | null
     created_at: string
   }
+  city_benchmark: CityAverage | null
   reconciliation: {
     passed: boolean
     opening_balance: string

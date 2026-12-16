@@ -91,6 +91,9 @@ export const api = {
     payload: {
       name?: string
       vkn?: string
+      city?: string
+      clear_city?: boolean
+      is_archived?: boolean
       credit_limit?: number
       clear_credit_limit?: boolean
       notes?: string
@@ -100,6 +103,17 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  bulkCustomerAction: (
+    customerIds: number[],
+    action: 'archive' | 'unarchive' | 'delete'
+  ) =>
+    request<{ action: string; affected_count: number }>(
+      '/api/customers/bulk-action',
+      {
+        method: 'POST',
+        body: JSON.stringify({ customer_ids: customerIds, action }),
+      }
+    ),
   deleteCustomer: (id: number) =>
     request<void>(`/api/customers/${id}`, { method: 'DELETE' }),
   deleteUpload: (uploadId: number) =>

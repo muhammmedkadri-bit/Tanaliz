@@ -184,3 +184,48 @@ def test_full_multi_user_upload_and_scoring_flow(client: TestClient):
         == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
     assert len(r_xlsx.content) > 5000
+
+    # 7. City selection & city averages
+    assert elektra["city"] == "Diyarbakır"
+    assert detail["city_benchmark"]["city"] == "Diyarbakır"
+    r_city = client.patch(
+        f"/api/customers/{elektra['id']}",
+        headers=analyst_headers,
+        json={"city": "İstanbul"},
+    )
+    assert r_city.status_code == 200
+    assert r_city.json()["city"] == "İstanbul"
+
+    dash_after_city = client.get("/api/dashboard/summary", headers=viewer_headers).json()
+    assert any(ca["city"] == "İstanbul" for ca in dash_after_city["city_averages"])
+
+    # 8. Bulk archive, unarchive, and delete permissions
+    mert = next(c for c in customers if "Mert" in c["name"])
+    r_arch = client.post(
+        "/api/customers/bulk-action",
+        headers=analyst_headers,
+        json={"customer_ids": [mert["id"]], "action": "archive"},
+    )
+    assert r_arch.status_code == 200
+    assert r_arch.json()["affected_count"] == 1
+
+    dash_arch = client.get("/api/dashboard/summary", headers=viewer_headers).json()
+    assert dash_arch["total_customers"] == 2
+    assert dash_arch["archived_count"] == 1
+
+    # Analyst cannot bulk delete
+    r_del_forbidden = client.post(
+        "/api/customers/bulk-action",
+        headers=analyst_headers,
+        json={"customer_ids": [mert["id"]], "action": "delete"},
+    )
+    assert r_del_forbidden.status_code == 403
+
+    # Admin can bulk delete
+    r_del_ok = client.post(
+        "/api/customers/bulk-action",
+        headers=admin_headers,
+        json={"customer_ids": [mert["id"]], "action": "delete"},
+    )
+    assert r_del_ok.status_code == 200
+    assert r_del_ok.json()["affected_count"] == 1
