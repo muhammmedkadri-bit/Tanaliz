@@ -43,20 +43,20 @@ export function AuthView({
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0">
-            {needsSetup ? <ShieldCheck className="w-6 h-6" /> : <Lock className="w-5 h-5" />}
+    <main className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-[420px] bg-white rounded-2xl border border-neutral-200 p-8 shadow-sm">
+        <div className="flex items-center gap-3.5 pb-6 mb-6 border-b border-neutral-100">
+          <div className="w-11 h-11 rounded-xl bg-[#e60000] text-white flex items-center justify-center shrink-0">
+            {needsSetup ? <ShieldCheck className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
           </div>
           <div>
-            <h1 id={formTitleId} className="text-xl font-bold text-slate-900">
-              {needsSetup ? 'İlk Yönetici Kurulumu' : 'Tanaliz Cari Analiz'}
+            <h1 id={formTitleId} className="text-lg font-bold tracking-tight text-neutral-900">
+              {needsSetup ? 'İlk Yönetici Kurulumu' : 'Tanaliz Kurumsal'}
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-xs text-neutral-500 mt-0.5">
               {needsSetup
-                ? 'Şirket hesabınız için ilk yönetici kullanıcısını oluşturun.'
-                : 'Paraşüt cari analiz ve risk puanlama paneline giriş yapın.'}
+                ? 'Şirketiniz için ilk yönetici hesabını oluşturun.'
+                : 'Cari Takip, FIFO ve Risk Analiz Platformu'}
             </p>
           </div>
         </div>
@@ -64,8 +64,8 @@ export function AuthView({
         <form onSubmit={handleSubmit} aria-labelledby={formTitleId} className="space-y-4">
           {needsSetup && (
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="setup-name" className="text-sm font-medium text-slate-700">
-                Ad Soyad <span aria-hidden="true" className="text-rose-600">*</span>
+              <label htmlFor="setup-name" className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                Ad Soyad <span aria-hidden="true" className="text-[#e60000]">*</span>
               </label>
               <input
                 id="setup-name"
@@ -79,14 +79,14 @@ export function AuthView({
                   setFullName(e.target.value)
                   if (error) setError(null)
                 }}
-                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 bg-white"
+                className="w-full rounded-lg border border-neutral-300 px-3.5 py-2.5 text-sm text-neutral-900 bg-white"
               />
             </div>
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="auth-email" className="text-sm font-medium text-slate-700">
-              E-posta Adresi <span aria-hidden="true" className="text-rose-600">*</span>
+            <label htmlFor="auth-email" className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
+              E-posta Adresi <span aria-hidden="true" className="text-[#e60000]">*</span>
             </label>
             <input
               id="auth-email"
@@ -102,13 +102,13 @@ export function AuthView({
                 setEmail(e.target.value)
                 if (error) setError(null)
               }}
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 bg-white"
+              className="w-full rounded-lg border border-neutral-300 px-3.5 py-2.5 text-sm text-neutral-900 bg-white"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="auth-password" className="text-sm font-medium text-slate-700">
-              Şifre <span aria-hidden="true" className="text-rose-600">*</span>
+            <label htmlFor="auth-password" className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
+              Şifre <span aria-hidden="true" className="text-[#e60000]">*</span>
             </label>
             <div className="relative">
               <input
@@ -124,26 +124,26 @@ export function AuthView({
                   setPassword(e.target.value)
                   if (error) setError(null)
                 }}
-                className="w-full rounded-lg border border-slate-300 pl-3.5 pr-11 py-2.5 text-base text-slate-900 bg-white"
+                className="w-full rounded-lg border border-neutral-300 pl-3.5 pr-11 py-2.5 text-sm text-neutral-900 bg-white"
               />
               <button
                 type="button"
                 aria-pressed={showPassword}
                 aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-800"
+                className="absolute inset-y-0 right-0 px-3 flex items-center text-neutral-400 hover:text-neutral-800"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
             {needsSetup && (
-              <span className="text-xs text-slate-500">En az 8 karakter olmalıdır.</span>
+              <span className="text-xs text-neutral-500">En az 8 karakter olmalıdır.</span>
             )}
           </div>
 
-          <div id={errorId} role="status" aria-live="polite" className="min-h-5">
+          <div id={errorId} role="status" aria-live="polite" className="min-h-4">
             {error && (
-              <p className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              <p className="text-xs font-medium text-[#e60000] bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                 {error}
               </p>
             )}
@@ -152,13 +152,13 @@ export function AuthView({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-semibold py-2.5 px-4 transition-colors cursor-pointer"
+            className="w-full rounded-lg bg-[#e60000] hover:bg-[#cc0000] disabled:opacity-60 text-white text-sm font-semibold py-2.5 px-4 transition-colors cursor-pointer"
           >
             {submitting
               ? 'İşleniyor...'
               : needsSetup
                 ? 'Yönetici Hesabını Oluştur'
-                : 'Giriş Yap'}
+                : 'Oturum Aç'}
           </button>
         </form>
       </div>

@@ -90,14 +90,14 @@ export function UploadDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="w-full max-w-2xl rounded-2xl bg-white p-0 shadow-2xl border border-slate-200 text-slate-900"
+      className="w-full max-w-2xl rounded-2xl bg-white p-0 shadow-xl border border-neutral-200 text-neutral-900"
     >
-      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+      <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
         <div>
-          <h1 id={titleId} className="text-lg font-bold text-slate-900">
+          <h1 id={titleId} className="text-base font-bold text-neutral-900">
             Paraşüt Cari Ekstre PDF Yükle
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-neutral-500 mt-0.5">
             {fixedCustomerName
               ? `Hedef cari: ${fixedCustomerName} (mükerrer satırlar otomatik atlanır)`
               : 'Müşteri VKN/ünvana göre otomatik eşleştirilir ve satır-satır bakiye mutabakatı yapılır.'}
@@ -107,7 +107,7 @@ export function UploadDialog({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Pencereyi kapat"
-          className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+          className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -123,15 +123,15 @@ export function UploadDialog({
           onDrop={handleDrop}
           className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
             dragging
-              ? 'border-teal-600 bg-teal-50'
-              : 'border-slate-300 bg-slate-50 hover:border-slate-400'
+              ? 'border-[#e60000] bg-red-50/50'
+              : 'border-neutral-300 bg-neutral-50 hover:border-neutral-400'
           }`}
         >
-          <FileUp className="w-9 h-9 text-teal-700 mx-auto mb-2" />
-          <p className="text-sm font-medium text-slate-800">
+          <FileUp className="w-8 h-8 text-[#e60000] mx-auto mb-2" />
+          <p className="text-sm font-medium text-neutral-800">
             Paraşüt PDF ekstrelerini buraya sürükleyin veya seçin
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-neutral-500 mt-1">
             Tek seferde birden fazla müşteri ekstresi yükleyebilirsiniz.
           </p>
           <input
@@ -145,7 +145,7 @@ export function UploadDialog({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 cursor-pointer"
           >
             Dosya Seç
           </button>
@@ -153,24 +153,24 @@ export function UploadDialog({
 
         {selectedFiles.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-600 uppercase">
+            <div className="flex items-center justify-between text-xs font-semibold text-neutral-600 uppercase">
               <span>Seçilen Dosyalar ({selectedFiles.length})</span>
               <button
                 type="button"
                 onClick={() => setSelectedFiles([])}
-                className="text-rose-600 hover:underline cursor-pointer"
+                className="text-[#e60000] hover:underline cursor-pointer"
               >
                 Temizle
               </button>
             </div>
-            <ul className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white">
+            <ul className="divide-y divide-neutral-200 border border-neutral-200 rounded-xl bg-white">
               {selectedFiles.map((f, idx) => (
                 <li
                   key={`${f.name}-${idx}`}
                   className="flex items-center justify-between px-3.5 py-2 text-sm"
                 >
-                  <span className="truncate font-medium text-slate-800">{f.name}</span>
-                  <span className="text-xs text-slate-500 shrink-0 ml-3">
+                  <span className="truncate font-medium text-neutral-800">{f.name}</span>
+                  <span className="text-xs text-neutral-500 shrink-0 ml-3 tabular-nums">
                     {(f.size / 1024).toFixed(1)} KB
                   </span>
                 </li>
@@ -183,7 +183,7 @@ export function UploadDialog({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800"
+            className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-[#e60000]"
           >
             {error}
           </div>
@@ -191,7 +191,7 @@ export function UploadDialog({
 
         {response && (
           <div role="status" aria-live="polite" className="space-y-2.5">
-            <p className="text-sm font-semibold text-slate-800">
+            <p className="text-sm font-semibold text-neutral-800">
               Sonuç: {response.success_count} başarılı, {response.error_count} hatalı
             </p>
             {response.results.map((item, idx) => (
@@ -200,14 +200,14 @@ export function UploadDialog({
                 className={`rounded-xl border p-3.5 text-sm ${
                   item.status === 'ok'
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                    : 'bg-rose-50 border-rose-200 text-rose-950'
+                    : 'bg-red-50 border-red-200 text-red-950'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
                   {item.status === 'ok' ? (
                     <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
                   ) : (
-                    <AlertTriangle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-5 h-5 text-[#e60000] shrink-0 mt-0.5" />
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold truncate">{item.filename}</p>
@@ -229,7 +229,7 @@ export function UploadDialog({
                         </p>
                       </div>
                     ) : (
-                      <div className="mt-1 text-xs text-rose-900">
+                      <div className="mt-1 text-xs text-red-900">
                         <p>{item.error}</p>
                         {item.details?.row_mismatches?.slice(0, 3).map((m, i) => (
                           <p key={i} className="mt-0.5 font-mono">
@@ -246,11 +246,11 @@ export function UploadDialog({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50 rounded-b-2xl">
+      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-2xl">
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
         >
           Kapat
         </button>
@@ -258,7 +258,7 @@ export function UploadDialog({
           type="button"
           disabled={selectedFiles.length === 0 || uploading}
           onClick={handleUpload}
-          className="rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-50 px-5 py-2 text-sm font-semibold text-white cursor-pointer"
+          className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] disabled:opacity-50 px-5 py-2 text-sm font-semibold text-white cursor-pointer"
         >
           {uploading ? 'Analiz Ediliyor...' : 'Yükle ve Analiz Et'}
         </button>

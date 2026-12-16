@@ -39,28 +39,28 @@ export const CATEGORY_LABELS: Record<string, string> = {
 export function gradeBadgeClass(grade: string): string {
   switch (grade) {
     case 'A':
-      return 'bg-emerald-100 text-emerald-800 border-emerald-300'
+      return 'bg-emerald-50 text-emerald-800 border-emerald-200'
     case 'B':
-      return 'bg-teal-100 text-teal-800 border-teal-300'
+      return 'bg-neutral-100 text-neutral-800 border-neutral-300'
     case 'C':
-      return 'bg-amber-100 text-amber-800 border-amber-300'
+      return 'bg-amber-50 text-amber-800 border-amber-200'
     case 'D':
-      return 'bg-orange-100 text-orange-800 border-orange-300'
+      return 'bg-orange-50 text-orange-800 border-orange-200'
     default:
-      return 'bg-rose-100 text-rose-800 border-rose-300'
+      return 'bg-red-50 text-[#e60000] border-red-200'
   }
 }
 
 export function limitStatusBadge(status: string): { label: string; className: string } {
   switch (status) {
     case 'ASILDI':
-      return { label: 'Limit Aşıldı', className: 'bg-rose-100 text-rose-800 border-rose-300' }
+      return { label: 'Limit Aşıldı', className: 'bg-red-50 text-[#e60000] border-red-200' }
     case 'UYARI':
-      return { label: 'Limit Sınırında', className: 'bg-amber-100 text-amber-800 border-amber-300' }
+      return { label: 'Limit Sınırında', className: 'bg-amber-50 text-amber-800 border-amber-200' }
     case 'NORMAL':
-      return { label: 'Limit Normal', className: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+      return { label: 'Limit Normal', className: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
     default:
-      return { label: 'Limit Tanımsız', className: 'bg-slate-100 text-slate-600 border-slate-200' }
+      return { label: 'Limit Tanımsız', className: 'bg-neutral-100 text-neutral-500 border-neutral-200' }
   }
 }
 

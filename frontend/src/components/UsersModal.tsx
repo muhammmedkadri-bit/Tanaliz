@@ -75,10 +75,10 @@ export function UsersView({ currentUser }: UsersViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <div className="bg-white rounded-xl border border-neutral-200 p-6">
         <div className="flex items-center gap-2.5 mb-4">
-          <UserPlus className="w-5 h-5 text-teal-700" />
-          <h2 id={formHeadingId} className="text-lg font-bold text-slate-900">
+          <UserPlus className="w-5 h-5 text-[#e60000]" />
+          <h2 id={formHeadingId} className="text-base font-bold text-neutral-900">
             Yeni Ekip Üyesi Ekle
           </h2>
         </div>
@@ -89,7 +89,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
           className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
         >
           <div className="flex flex-col gap-1">
-            <label htmlFor="new-user-name" className="text-xs font-semibold text-slate-700">
+            <label htmlFor="new-user-name" className="text-xs font-semibold text-neutral-600">
               Ad Soyad
             </label>
             <input
@@ -100,12 +100,12 @@ export function UsersView({ currentUser }: UsersViewProps) {
               minLength={2}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor="new-user-email" className="text-xs font-semibold text-slate-700">
+            <label htmlFor="new-user-email" className="text-xs font-semibold text-neutral-600">
               E-posta
             </label>
             <input
@@ -117,12 +117,12 @@ export function UsersView({ currentUser }: UsersViewProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor="new-user-pass" className="text-xs font-semibold text-slate-700">
+            <label htmlFor="new-user-pass" className="text-xs font-semibold text-neutral-600">
               Geçici Şifre (min 8)
             </label>
             <input
@@ -134,13 +134,13 @@ export function UsersView({ currentUser }: UsersViewProps) {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="flex gap-2 items-end">
             <div className="flex-1 flex flex-col gap-1">
-              <label htmlFor="new-user-role" className="text-xs font-semibold text-slate-700">
+              <label htmlFor="new-user-role" className="text-xs font-semibold text-neutral-600">
                 Yetki Rolü
               </label>
               <select
@@ -148,7 +148,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
                 name="role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as UserRole)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                className="rounded-lg border border-neutral-300 px-3 py-2 text-sm bg-white"
               >
                 <option value="analyst">Analist (Yükleme + Limit)</option>
                 <option value="viewer">İzleyici (Salt Okunur)</option>
@@ -157,7 +157,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold px-4 py-2 cursor-pointer"
+              className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] text-white text-sm font-semibold px-4 py-2 cursor-pointer"
             >
               Ekle
             </button>
@@ -165,25 +165,25 @@ export function UsersView({ currentUser }: UsersViewProps) {
         </form>
 
         <div role="status" aria-live="polite" className="mt-3">
-          {error && <p className="text-sm text-rose-700">{error}</p>}
-          {statusMsg && <p className="text-sm text-emerald-700">{statusMsg}</p>}
+          {error && <p className="text-xs font-medium text-[#e60000]">{error}</p>}
+          {statusMsg && <p className="text-xs font-medium text-emerald-700">{statusMsg}</p>}
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200">
-          <h3 id={tableCaptionId} className="text-base font-bold text-slate-900">
+      <div className="bg-white rounded-xl border border-neutral-200 overflow-hidden">
+        <div className="px-6 py-4 border-b border-neutral-200">
+          <h3 id={tableCaptionId} className="text-sm font-bold text-neutral-900">
             Şirket Kullanıcıları ({users.length})
           </h3>
-          <p className="text-xs text-slate-500">
-            Tüm kullanıcılar aynı şirket cari havuzunu görür; yetkiler sadece düzenleme/yükleme işlemlerini sınırlar.
+          <p className="text-xs text-neutral-500">
+            Tüm kullanıcılar aynı ortak cari havuzunu görür; yetkiler yalnızca düzenleme/yükleme işlemlerini sınırlar.
           </p>
         </div>
 
         <div tabIndex={0} role="region" aria-labelledby={tableCaptionId} className="table-wrapper">
           <table className="text-sm text-left">
             <caption className="visually-hidden">Şirket kullanıcı listesi</caption>
-            <thead className="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200">
+            <thead className="bg-neutral-50 text-xs uppercase text-neutral-500 border-b border-neutral-200">
               <tr>
                 <th scope="col" className="px-6 py-3 font-semibold">Ad Soyad</th>
                 <th scope="col" className="px-6 py-3 font-semibold">E-posta</th>
@@ -192,25 +192,25 @@ export function UsersView({ currentUser }: UsersViewProps) {
                 <th scope="col" className="px-6 py-3 font-semibold text-right">İşlem</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-neutral-200">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-6 text-center text-slate-500">
+                  <td colSpan={5} className="px-6 py-6 text-center text-neutral-500">
                     Yükleniyor...
                   </td>
                 </tr>
               ) : (
                 users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50">
-                    <td className="px-6 py-3 font-medium text-slate-900">{u.full_name}</td>
-                    <td className="px-6 py-3 text-slate-600">{u.email}</td>
+                  <tr key={u.id} className="hover:bg-neutral-50">
+                    <td className="px-6 py-3 font-medium text-neutral-900">{u.full_name}</td>
+                    <td className="px-6 py-3 text-neutral-600">{u.email}</td>
                     <td className="px-6 py-3">
                       <select
                         aria-label={`${u.full_name} rolü`}
                         value={u.role}
                         disabled={u.id === currentUser.id}
                         onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                        className="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white disabled:opacity-60"
+                        className="rounded-md border border-neutral-300 px-2 py-1 text-xs bg-white disabled:opacity-60"
                       >
                         <option value="admin">{roleLabel('admin')}</option>
                         <option value="analyst">{roleLabel('analyst')}</option>
@@ -221,8 +221,8 @@ export function UsersView({ currentUser }: UsersViewProps) {
                       <span
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           u.is_active
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-slate-200 text-slate-600'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
                         }`}
                       >
                         {u.is_active ? 'Aktif' : 'Pasif'}
@@ -233,7 +233,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
                         <button
                           type="button"
                           onClick={() => handleToggleActive(u)}
-                          className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-[#e60000] hover:underline cursor-pointer"
                         >
                           {u.is_active ? 'Pasife Al' : 'Aktifleştir'}
                         </button>

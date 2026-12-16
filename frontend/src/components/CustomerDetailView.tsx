@@ -131,7 +131,7 @@ export function CustomerDetailView({
 
   if (loading && !detail) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+      <div className="bg-white rounded-xl border border-neutral-200 p-12 text-center text-sm text-neutral-500">
         Müşteri analizi hesaplanıyor...
       </div>
     )
@@ -139,14 +139,14 @@ export function CustomerDetailView({
 
   if (error && !detail) {
     return (
-      <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-rose-800">
-        <p className="font-semibold">{error}</p>
+      <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-[#e60000]">
+        <p className="font-semibold text-sm">{error}</p>
         <button
           type="button"
           onClick={onBack}
           className="mt-3 text-sm underline font-medium cursor-pointer"
         >
-          Listeye dön
+          Müşteriler listesine dön
         </button>
       </div>
     )
@@ -173,48 +173,51 @@ export function CustomerDetailView({
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <div className="bg-white rounded-xl border border-neutral-200 p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 hover:text-[#e60000] cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" /> Tüm Müşterilere Dön
+              <ArrowLeft className="w-3.5 h-3.5" /> Müşteriler Listesine Dön
             </button>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold text-slate-900">{customer.name}</h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-bold tracking-tight text-neutral-900">
+                {customer.name}
+              </h1>
               <span
-                className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-bold ${gradeBadgeClass(
+                className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-bold ${gradeBadgeClass(
                   score.risk_grade
                 )}`}
               >
-                Risk Sınıfı: {score.risk_grade}
+                Sınıf {score.risk_grade}
               </span>
               <span
-                className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-semibold ${limitBadge.className}`}
+                className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold ${limitBadge.className}`}
               >
                 {limitBadge.label}
               </span>
               {reconciliation.passed && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Mutabakat Doğrulandı
                 </span>
               )}
             </div>
-            <p className="text-sm text-slate-500">
+            <p className="text-xs text-neutral-500">
               {customer.vkn ? `VKN/TCKN: ${customer.vkn}` : 'VKN Kayıtlı Değil'}
               {customer.address ? ` • ${customer.address}` : ''} • Veri Güveni:{' '}
-              <strong>{score.data_confidence}</strong> ({transactions.length} işlem)
+              <strong className="text-neutral-700">{score.data_confidence}</strong> (
+              {transactions.length} işlem)
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-sm font-medium text-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3.5 py-2 text-xs font-semibold text-neutral-700 cursor-pointer"
             >
               <Download className="w-4 h-4" /> Excel İndir
             </button>
@@ -222,7 +225,7 @@ export function CustomerDetailView({
               <button
                 type="button"
                 onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-700 hover:bg-teal-800 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 <FileUp className="w-4 h-4" /> Yeni Ekstre Yükle
               </button>
@@ -232,7 +235,7 @@ export function CustomerDetailView({
                 type="button"
                 onClick={handleDeleteCustomer}
                 aria-label="Müşteriyi sil"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-2 text-sm font-medium text-rose-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 px-3 py-2 text-xs font-medium text-[#e60000] cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -241,10 +244,10 @@ export function CustomerDetailView({
         </div>
 
         {score.warnings.length > 0 && (
-          <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-1">
+          <div className="mt-4 rounded-lg bg-red-50/70 border border-red-200 p-3 space-y-1">
             {score.warnings.map((w, i) => (
-              <p key={i} className="text-xs text-amber-900 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <p key={i} className="text-xs text-neutral-800 flex items-center gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#e60000] shrink-0" />
                 <span>{w}</span>
               </p>
             ))}
@@ -254,69 +257,73 @@ export function CustomerDetailView({
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div className="bg-white rounded-xl border border-neutral-200 p-5 flex flex-col justify-between relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-[#e60000]" />
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
               10 Üzerinden Puan
             </span>
-            <span className="text-xs font-medium text-slate-500">
-              ({score.raw_score_out_of_100} / 100)
+            <span className="text-xs font-medium text-neutral-400 tabular-nums">
+              {score.raw_score_out_of_100} / 100
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-slate-900">
+          <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-4xl font-extrabold text-neutral-900">
               {Number(score.score_out_of_10).toFixed(2)}
             </span>
-            <span className="text-lg font-semibold text-slate-400">/ 10</span>
+            <span className="text-base font-semibold text-neutral-400">/ 10</span>
           </div>
-          <p className="mt-2 text-xs text-slate-600">
-            Brüt borç kapatma: <strong>{formatPct(statistics.brut_borc_kapatma_orani)}</strong>
+          <p className="mt-2 text-xs text-neutral-600">
+            Brüt borç kapatma:{' '}
+            <strong className="text-neutral-900 tabular-nums">
+              {formatPct(statistics.brut_borc_kapatma_orani)}
+            </strong>
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Güncel Bakiye
+        <div className="bg-white rounded-xl border border-neutral-200 p-5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+            Güncel Net Bakiye
           </span>
           <p
-            className={`mt-2 text-2xl font-bold ${
-              fifo.net_balance < 0 ? 'text-emerald-700' : 'text-slate-900'
+            className={`mt-2 text-2xl font-bold tabular-nums ${
+              fifo.net_balance < 0 ? 'text-emerald-700' : 'text-neutral-900'
             }`}
           >
             {formatMoney(fifo.net_balance, cur)}
           </p>
-          <p className="mt-2 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-neutral-600 tabular-nums">
             {fifo.net_balance < 0
               ? `Müşteri alacaklı (avans: ${formatMoney(fifo.unapplied_credit, cur)})`
               : `Açık borç: ${formatMoney(fifo.open_debt_amount, cur)}`}
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="bg-white rounded-xl border border-neutral-200 p-5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
             Satış vs Tahsilat
           </span>
-          <p className="mt-2 text-lg font-bold text-slate-900">
+          <p className="mt-2 text-base font-bold text-neutral-900 tabular-nums">
             Satış: {formatMoney(statistics.satis_faturasi_tutari, cur)}
           </p>
-          <p className="text-sm font-semibold text-teal-700">
+          <p className="text-sm font-semibold text-emerald-700 tabular-nums">
             Tahsilat: {formatMoney(statistics.tahsilat_tutari, cur)}
           </p>
-          <p className="mt-1.5 text-xs text-slate-500">
-            Aktarım/Ödeme: {formatMoney(statistics.odeme_aktarim_tutari, cur)} • Fiş/İade:{' '}
+          <p className="mt-1.5 text-[11px] text-neutral-500 tabular-nums">
+            Aktarım: {formatMoney(statistics.odeme_aktarim_tutari, cur)} • Fiş/İade:{' '}
             {formatMoney(statistics.alis_iade_fis_tutari, cur)} • İskonto:{' '}
             {formatMoney(statistics.iskonto_tutari, cur)}
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="bg-white rounded-xl border border-neutral-200 p-5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
             FIFO Borç Eritme Hızı
           </span>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
+          <p className="mt-2 text-2xl font-bold text-neutral-900 tabular-nums">
             {fifo.blended_debt_days.toFixed(1)} gün
           </p>
-          <p className="mt-1.5 text-xs text-slate-600">
+          <p className="mt-1.5 text-xs text-neutral-600 tabular-nums">
             Kapanan ort:{' '}
             <strong>
               {fifo.weighted_avg_closure_days !== null
@@ -325,7 +332,7 @@ export function CustomerDetailView({
             </strong>{' '}
             | En eski açık: <strong>{fifo.oldest_open_age_days} gün</strong>
           </p>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-[11px] text-neutral-500 mt-0.5">
             Son tahsilat:{' '}
             {statistics.son_tahsilat_tarihi
               ? `${formatDateTr(statistics.son_tahsilat_tarihi)} (${statistics.son_tahsilattan_gecen_gun} gün önce)`
@@ -336,9 +343,9 @@ export function CustomerDetailView({
 
       {/* Score Breakdown + Credit Risk Limit */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900 mb-4">
-            10 Üzerinden Puan Kırılımı (Neden Bu Puanı Aldı?)
+        <div className="lg:col-span-2 bg-white rounded-xl border border-neutral-200 p-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900 mb-4">
+            10 Üzerinden Puan Kırılımı
           </h2>
           <div className="space-y-4">
             {score.components.map((comp) => {
@@ -348,18 +355,18 @@ export function CustomerDetailView({
               return (
                 <div key={comp.key} className="space-y-1.5">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="font-semibold text-slate-800">{comp.label}</span>
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-semibold text-neutral-800">{comp.label}</span>
+                    <span className="font-mono text-xs font-bold text-neutral-900 tabular-nums">
                       {earned.toFixed(2)} / {weight.toFixed(0)}
                     </span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-neutral-100 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-teal-600 transition-all"
+                      className="h-full rounded-full bg-[#e60000] transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <p className="text-xs text-slate-600">{comp.explanation}</p>
+                  <p className="text-xs text-neutral-500">{comp.explanation}</p>
                 </div>
               )
             })}
@@ -367,28 +374,28 @@ export function CustomerDetailView({
         </div>
 
         {/* Credit Limit & Notes */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+        <div className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900 mb-1">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900 mb-1">
               Müşteri Kredi Risk Limiti
             </h2>
-            <p className="text-xs text-slate-500 mb-4">
-              Açık bakiye bu limitin %80&apos;ini geçerse uyarı, %100&apos;ünü geçerse puan kesintisi uygulanır.
+            <p className="text-xs text-neutral-500 mb-4">
+              Açık bakiye limitin %80&apos;ini geçerse uyarı, %100&apos;ünü geçerse puan kesintisi uygulanır.
             </p>
 
             {customer.credit_limit !== null && (
-              <div className="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <div className="flex justify-between text-xs font-medium text-slate-600">
+              <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-200 space-y-1.5">
+                <div className="flex justify-between text-xs font-medium text-neutral-600">
                   <span>Limit Kullanımı</span>
-                  <span className="font-bold text-slate-900">
+                  <span className="font-bold text-neutral-900 tabular-nums">
                     {formatPct(score.credit_limit_utilization_pct)}
                   </span>
                 </div>
-                <div className="h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                <div className="h-2 rounded-full bg-neutral-200 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${
                       score.credit_limit_status === 'ASILDI'
-                        ? 'bg-rose-600'
+                        ? 'bg-[#e60000]'
                         : score.credit_limit_status === 'UYARI'
                           ? 'bg-amber-500'
                           : 'bg-emerald-600'
@@ -403,7 +410,7 @@ export function CustomerDetailView({
 
             <form onSubmit={handleSaveRiskLimit} className="space-y-3">
               <div className="flex flex-col gap-1">
-                <label htmlFor="credit-limit-input" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="credit-limit-input" className="text-xs font-semibold text-neutral-600">
                   Risk Limiti ({cur})
                 </label>
                 <input
@@ -416,12 +423,12 @@ export function CustomerDetailView({
                   placeholder="Örn: 250000"
                   value={limitInput}
                   onChange={(e) => setLimitInput(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  className="rounded-lg border border-neutral-300 px-3 py-2 text-sm disabled:bg-neutral-100"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label htmlFor="customer-notes" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="customer-notes" className="text-xs font-semibold text-neutral-600">
                   Takip Notları
                 </label>
                 <textarea
@@ -431,7 +438,7 @@ export function CustomerDetailView({
                   disabled={!canEdit}
                   value={notesInput}
                   onChange={(e) => setNotesInput(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                  className="rounded-lg border border-neutral-300 px-3 py-2 text-sm disabled:bg-neutral-100"
                 />
               </div>
 
@@ -439,15 +446,15 @@ export function CustomerDetailView({
                 <button
                   type="submit"
                   disabled={savingMeta}
-                  className="w-full rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-semibold py-2 px-4 cursor-pointer"
+                  className="w-full rounded-lg bg-[#e60000] hover:bg-[#cc0000] disabled:opacity-50 text-white text-xs font-semibold py-2.5 px-4 cursor-pointer"
                 >
                   {savingMeta ? 'Kaydediliyor...' : 'Limiti ve Notu Kaydet'}
                 </button>
               )}
 
               <div role="status" aria-live="polite" className="min-h-4">
-                {saveMsg && <p className="text-xs text-emerald-700">{saveMsg}</p>}
-                {error && <p className="text-xs text-rose-700">{error}</p>}
+                {saveMsg && <p className="text-xs text-emerald-700 font-medium">{saveMsg}</p>}
+                {error && <p className="text-xs text-[#e60000] font-medium">{error}</p>}
               </div>
             </form>
           </div>
@@ -456,9 +463,9 @@ export function CustomerDetailView({
 
       {/* Aging + Open Lots */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900 mb-4">
-            Açık Bakiye Yaşlandırma (FIFO Aging)
+        <div className="bg-white rounded-xl border border-neutral-200 p-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900 mb-4">
+            Açık Bakiye Yaşlandırma (FIFO)
           </h2>
           <div className="space-y-3">
             {fifo.aging_buckets.map((b) => {
@@ -466,19 +473,19 @@ export function CustomerDetailView({
               return (
                 <div key={b.label} className="space-y-1">
                   <div className="flex justify-between text-xs font-medium">
-                    <span className="text-slate-700">{b.label}</span>
-                    <span className="text-slate-900 font-semibold">
+                    <span className="text-neutral-600">{b.label}</span>
+                    <span className="text-neutral-900 font-semibold tabular-nums">
                       {formatMoney(b.amount, cur)} ({formatPct(pct)})
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-2 rounded-full bg-neutral-100 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
                         b.label === '90+ gün'
-                          ? 'bg-rose-600'
+                          ? 'bg-[#e60000]'
                           : b.label === '61-90 gün'
                             ? 'bg-orange-500'
-                            : 'bg-teal-600'
+                            : 'bg-neutral-800'
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -489,10 +496,10 @@ export function CustomerDetailView({
           </div>
         </div>
 
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <h2 id={openLotsCaptionId} className="text-base font-bold text-slate-900">
-              Henüz Kapanmamış Açık Borç Kalemleri ({fifo.open_lots.length})
+        <div className="lg:col-span-2 bg-white rounded-xl border border-neutral-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-neutral-200">
+            <h2 id={openLotsCaptionId} className="text-sm font-bold uppercase tracking-wide text-neutral-900">
+              Henüz Kapanmamış Açık Borçlar ({fifo.open_lots.length})
             </h2>
           </div>
           <div
@@ -503,7 +510,7 @@ export function CustomerDetailView({
           >
             <table className="text-xs text-left">
               <caption className="visually-hidden">Açık borç lotları</caption>
-              <thead className="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+              <thead className="bg-neutral-50 text-neutral-500 uppercase border-b border-neutral-200">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-semibold">Tarih</th>
                   <th scope="col" className="px-4 py-2.5 font-semibold">İşlem</th>
@@ -512,34 +519,34 @@ export function CustomerDetailView({
                   <th scope="col" className="px-4 py-2.5 font-semibold text-right">Yaş</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-neutral-200">
                 {fifo.open_lots.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                    <td colSpan={5} className="px-4 py-6 text-center text-neutral-500">
                       Açık borç kalemi bulunmuyor.
                     </td>
                   </tr>
                 ) : (
                   fifo.open_lots.map((lot) => (
-                    <tr key={lot.line_index} className="hover:bg-slate-50">
-                      <td className="px-4 py-2.5 whitespace-nowrap font-medium text-slate-700">
+                    <tr key={lot.line_index} className="hover:bg-neutral-50">
+                      <td className="px-4 py-2.5 whitespace-nowrap font-medium text-neutral-700 tabular-nums">
                         {formatDateTr(lot.tx_date)}
                       </td>
-                      <td className="px-4 py-2.5 text-slate-900">{lot.title}</td>
-                      <td className="px-4 py-2.5 text-right text-slate-500 whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-neutral-900">{lot.title}</td>
+                      <td className="px-4 py-2.5 text-right text-neutral-500 whitespace-nowrap tabular-nums">
                         {formatMoney(lot.original_amount, cur)}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-bold text-slate-900 whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-right font-bold text-neutral-900 whitespace-nowrap tabular-nums">
                         {formatMoney(lot.remaining_amount, cur)}
                       </td>
                       <td className="px-4 py-2.5 text-right whitespace-nowrap">
                         <span
-                          className={`inline-block rounded-full px-2 py-0.5 font-semibold ${
+                          className={`inline-block rounded-md px-2 py-0.5 font-semibold tabular-nums ${
                             lot.age_days > 90
-                              ? 'bg-rose-100 text-rose-800'
+                              ? 'bg-red-50 text-[#e60000] border border-red-200'
                               : lot.age_days > 30
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-700'
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-neutral-100 text-neutral-700'
                           }`}
                         >
                           {lot.age_days} gün
@@ -556,27 +563,27 @@ export function CustomerDetailView({
 
       {/* Score History + Upload History */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900 mb-3">
+        <div className="bg-white rounded-xl border border-neutral-200 p-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900 mb-3">
             Düzenli Takip: Puan Geçmişi ({score_history.length})
           </h2>
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {score_history.map((snap) => (
               <div
                 key={snap.id}
-                className="flex items-center justify-between text-xs border border-slate-200 rounded-xl px-3.5 py-2.5"
+                className="flex items-center justify-between text-xs border border-neutral-200 rounded-lg px-3.5 py-2.5"
               >
                 <div>
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-neutral-800 tabular-nums">
                     {formatDateTr(snap.as_of_date)}
                   </span>
-                  <span className="text-slate-500 ml-2">
+                  <span className="text-neutral-500 ml-2 tabular-nums">
                     Bakiye: {formatMoney(snap.net_balance, cur)} • Eritme:{' '}
                     {snap.blended_debt_days.toFixed(1)} gün
                   </span>
                 </div>
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 font-bold ${gradeBadgeClass(
+                  className={`rounded-md border px-2 py-0.5 font-bold tabular-nums ${gradeBadgeClass(
                     snap.risk_grade
                   )}`}
                 >
@@ -587,19 +594,19 @@ export function CustomerDetailView({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900 mb-3">
+        <div className="bg-white rounded-xl border border-neutral-200 p-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900 mb-3">
             Yüklenen Paraşüt Ekstreleri ({uploads.length})
           </h2>
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {uploads.map((u) => (
               <div
                 key={u.id}
-                className="flex items-center justify-between text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 gap-3"
+                className="flex items-center justify-between text-xs border border-neutral-200 rounded-lg px-3.5 py-2.5 gap-3"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900 truncate">{u.filename}</p>
-                  <p className="text-slate-500">
+                  <p className="font-semibold text-neutral-900 truncate">{u.filename}</p>
+                  <p className="text-neutral-500 tabular-nums">
                     {formatDateTr(u.period_start)} – {formatDateTr(u.period_end)} • +{u.new_tx_added}{' '}
                     yeni, {u.duplicate_tx_skipped} mükerrer atlandı
                   </p>
@@ -609,7 +616,7 @@ export function CustomerDetailView({
                     type="button"
                     onClick={() => void handleDeleteUpload(u.id, u.filename)}
                     aria-label={`${u.filename} yüklemesini sil`}
-                    className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg shrink-0 cursor-pointer"
+                    className="p-1.5 text-[#e60000] hover:bg-red-50 rounded-lg shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -621,29 +628,29 @@ export function CustomerDetailView({
       </div>
 
       {/* All Ledger Transactions */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <h2 id={txCaptionId} className="text-base font-bold text-slate-900">
+      <div className="bg-white rounded-xl border border-neutral-200 overflow-hidden">
+        <div className="px-6 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+          <h2 id={txCaptionId} className="text-sm font-bold uppercase tracking-wide text-neutral-900">
             Cari Hareket Dökümü ({filteredTxs.length} / {transactions.length})
           </h2>
 
           <search className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 aria-label="İşlemlerde ara"
-                placeholder="Açıklama veya fatura no ara..."
+                placeholder="Açıklama veya fatura no..."
                 value={txSearch}
                 onChange={(e) => setTxSearch(e.target.value)}
-                className="rounded-lg border border-slate-300 pl-9 pr-3 py-1.5 text-sm w-64"
+                className="rounded-lg border border-neutral-300 pl-9 pr-3 py-1.5 text-xs w-60"
               />
             </div>
             <select
               aria-label="Kategori filtresi"
               value={txCategory}
               onChange={(e) => setTxCategory(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white"
+              className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs bg-white"
             >
               <option value="ALL">Tüm İşlem Türleri</option>
               {Object.entries(CATEGORY_LABELS).map(([k, lbl]) => (
@@ -663,7 +670,7 @@ export function CustomerDetailView({
         >
           <table className="text-xs text-left">
             <caption className="visually-hidden">Cari hesap tüm hareketler</caption>
-            <thead className="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+            <thead className="bg-neutral-50 text-neutral-500 uppercase border-b border-neutral-200">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">#</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Tarih</th>
@@ -674,22 +681,24 @@ export function CustomerDetailView({
                 <th scope="col" className="px-4 py-3 font-semibold text-right">Bakiye</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-neutral-200">
               {filteredTxs.map((tx) => {
                 const isExpanded = !!expandedItems[tx.line_index]
                 const bal = Number(tx.running_balance)
                 return (
-                  <tr key={tx.line_index} className="hover:bg-slate-50 align-top">
-                    <td className="px-4 py-2.5 text-slate-400 font-mono">{tx.line_index}</td>
-                    <td className="px-4 py-2.5 whitespace-nowrap font-medium text-slate-700">
+                  <tr key={tx.line_index} className="hover:bg-neutral-50 align-top">
+                    <td className="px-4 py-2.5 text-neutral-400 font-mono tabular-nums">
+                      {tx.line_index}
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap font-medium text-neutral-700 tabular-nums">
                       {formatDateTr(tx.tx_date)}
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                      <span className="inline-block rounded bg-neutral-100 px-2 py-0.5 font-medium text-neutral-700">
                         {CATEGORY_LABELS[tx.category] ?? tx.category}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-slate-900">
+                    <td className="px-4 py-2.5 text-neutral-900">
                       <p className="font-medium">{tx.title}</p>
                       {tx.items_text.length > 0 && (
                         <div className="mt-1">
@@ -701,14 +710,14 @@ export function CustomerDetailView({
                                 [tx.line_index]: !isExpanded,
                               }))
                             }
-                            className="text-teal-700 hover:underline font-medium cursor-pointer"
+                            className="text-[#e60000] hover:underline font-medium cursor-pointer"
                           >
                             {isExpanded
                               ? 'Ürün kalemlerini gizle'
                               : `${tx.items_text.length} ürün kalemini göster`}
                           </button>
                           {isExpanded && (
-                            <ul className="mt-1.5 space-y-0.5 text-slate-600 pl-3 border-l-2 border-slate-200">
+                            <ul className="mt-1.5 space-y-0.5 text-neutral-600 pl-3 border-l-2 border-neutral-200">
                               {tx.items_text.map((line, i) => (
                                 <li key={i}>{line}</li>
                               ))}
@@ -717,15 +726,15 @@ export function CustomerDetailView({
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-right whitespace-nowrap font-mono text-slate-800">
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap font-mono text-neutral-800 tabular-nums">
                       {Number(tx.debit) > 0 ? formatMoney(tx.debit, cur) : '-'}
                     </td>
-                    <td className="px-4 py-2.5 text-right whitespace-nowrap font-mono text-teal-700">
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap font-mono text-emerald-700 tabular-nums">
                       {Number(tx.credit) > 0 ? formatMoney(tx.credit, cur) : '-'}
                     </td>
                     <td
-                      className={`px-4 py-2.5 text-right whitespace-nowrap font-mono font-semibold ${
-                        bal < 0 ? 'text-emerald-700' : 'text-slate-900'
+                      className={`px-4 py-2.5 text-right whitespace-nowrap font-mono font-semibold tabular-nums ${
+                        bal < 0 ? 'text-emerald-700' : 'text-neutral-900'
                       }`}
                     >
                       {formatMoney(tx.running_balance, cur)}
