@@ -22,7 +22,11 @@ from app.core.models import (
     StatementStatistics,
     TransactionCategory,
 )
-from app.core.parser import StatementParseError, parse_parasut_pdf_bytes
+from app.core.parser import (
+    StatementParseError,
+    is_placeholder_vkn,
+    parse_parasut_pdf_bytes,
+)
 from app.core.scoring import compute_customer_score
 from app.db.models import (
     Customer,
@@ -249,7 +253,15 @@ def ingest_statement_pdf(
             },
         )
 
-    # Match or create customer
+    # Match or create customer strictly by normalized company name
+    # (never merge different customer names based on placeholder or shared VKNs)
+    norm = normalize_name(parsed.customer_name)
+    valid_vkn = (
+        parsed.customer_vkn
+        if parsed.customer_vkn and not is_placeholder_vkn(parsed.customer_vkn)
+        else None
+    )
+
     customer: Optional[Customer] = None
     if customer_id_override is not None:
         customer = db.get(Customer, customer_id_override)
@@ -258,24 +270,31 @@ def ingest_statement_pdf(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Belirtilen müşteri bulunamadı.",
             )
+        if customer.normalized_name != norm:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "message": (
+                        f"Bu PDF '{parsed.customer_name}' carisine ait; "
+                        f"seçili '{customer.name}' carisine karıştırılmaması için yükleme durduruldu."
+                    ),
+                    "code": "CUSTOMER_MISMATCH",
+                },
+            )
     else:
-        if parsed.customer_vkn:
-            customer = db.execute(
-                select(Customer).where(Customer.vkn == parsed.customer_vkn)
-            ).scalar_one_or_none()
-        if customer is None:
-            norm = normalize_name(parsed.customer_name)
-            customer = db.execute(
-                select(Customer).where(Customer.normalized_name == norm)
-            ).scalar_one_or_none()
+        customer = (
+            db.execute(select(Customer).where(Customer.normalized_name == norm))
+            .scalars()
+            .first()
+        )
 
     detected_city = detect_turkish_city(parsed.customer_address, parsed.customer_name)
     is_new_customer = customer is None
     if customer is None:
         customer = Customer(
             name=parsed.customer_name,
-            normalized_name=normalize_name(parsed.customer_name),
-            vkn=parsed.customer_vkn,
+            normalized_name=norm,
+            vkn=valid_vkn,
             address=parsed.customer_address,
             city=detected_city,
             currency=parsed.currency,
@@ -283,8 +302,8 @@ def ingest_statement_pdf(
         db.add(customer)
         db.flush()
     else:
-        if parsed.customer_vkn and not customer.vkn:
-            customer.vkn = parsed.customer_vkn
+        if valid_vkn and not customer.vkn:
+            customer.vkn = valid_vkn
         if parsed.customer_address and not customer.address:
             customer.address = parsed.customer_address
         if detected_city and not customer.city:

@@ -44,7 +44,7 @@ class Customer(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     normalized_name: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
-    vkn: Mapped[Optional[str]] = mapped_column(String(32), unique=True, index=True, nullable=True)
+    vkn: Mapped[Optional[str]] = mapped_column(String(32), index=True, nullable=True)
     address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     city: Mapped[Optional[str]] = mapped_column(String(80), index=True, nullable=True)
     currency: Mapped[str] = mapped_column(String(8), default="TRY", nullable=False)

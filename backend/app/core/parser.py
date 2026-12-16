@@ -53,6 +53,27 @@ class StatementParseError(Exception):
     """Raised when a PDF is unreadable or does not match Paraşüt statement layout."""
 
 
+def is_placeholder_vkn(vkn: Optional[str]) -> bool:
+    """Return True for dummy/generic Turkish VKN/TCKN numbers (e.g. 11111111111)."""
+    if not vkn:
+        return True
+    digits = re.sub(r"\D", "", vkn)
+    if len(digits) not in (10, 11):
+        return True
+    if len(set(digits)) == 1:
+        return True
+    if digits in {
+        "1234567890",
+        "12345678901",
+        "0123456789",
+        "01234567890",
+        "9876543210",
+        "98765432109",
+    }:
+        return True
+    return False
+
+
 def _clean_text(text: str) -> str:
     cleaned = PUA_RE.sub("", text)
     return re.sub(r"\s+", " ", cleaned).strip()
@@ -263,13 +284,12 @@ def _extract_header_metadata(
     for line in customer_lines:
         m_vkn = re.match(r"^(?:VKN|TCKN)\s*[:\s]?\s*(\d{10,11})$", line, re.IGNORECASE)
         if m_vkn:
-            customer_vkn = m_vkn.group(1)
+            raw_vkn = m_vkn.group(1)
+            customer_vkn = None if is_placeholder_vkn(raw_vkn) else raw_vkn
         else:
             filtered_customer_lines.append(line)
 
-    customer_name = (
-        filtered_customer_lines[0] if filtered_customer_lines else "Bilinmeyen Müşteri"
-    )
+    customer_name = filtered_customer_lines[0] if filtered_customer_lines else ""
     customer_address = (
         ", ".join(filtered_customer_lines[1:]) if len(filtered_customer_lines) > 1 else None
     )
@@ -341,6 +361,10 @@ def parse_parasut_pdf_bytes(pdf_bytes: bytes) -> ParsedStatement:
         )
 
     meta = _extract_header_metadata(first_rows, first_cols["header_y1"])
+    if not meta["customer_name"]:
+        raise StatementParseError(
+            "PDF başlığından müşteri ünvanı (İLGİLİ FİRMA) okunamadı."
+        )
     currency = str(first_cols.get("currency", "TRY"))
     prepared_date: Optional[date] = None
 

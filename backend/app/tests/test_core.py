@@ -11,7 +11,11 @@ from app.core.models import (
     ReconciliationReport,
     TransactionCategory,
 )
-from app.core.parser import parse_parasut_pdf_file, _reconcile_transactions
+from app.core.parser import (
+    is_placeholder_vkn,
+    parse_parasut_pdf_file,
+    _reconcile_transactions,
+)
 from app.core.scoring import compute_customer_score
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
@@ -53,7 +57,9 @@ def test_parse_and_reconcile_mert_oto():
 def test_parse_and_reconcile_elektra_21():
     st = parse_parasut_pdf_file(ELEKTRA_PDF)
     assert st.customer_name == "ELEKTRA 21 DİYARBAKIR 4. SANAYİ"
-    assert st.customer_vkn == "11111111111"
+    assert st.customer_vkn is None  # 11111111111 is a placeholder VKN
+    assert is_placeholder_vkn("11111111111") is True
+    assert is_placeholder_vkn("12789073052") is False
     assert st.page_count == 10
     assert len(st.transactions) == 85
     assert st.reconciliation.passed is True

@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
+from app.core.models import (
+    ParsedStatement,
+    ParsedTransaction,
+    ReconciliationReport,
+    TransactionCategory,
+)
 from app.db.database import Base, get_db
 from app.main import app
 
@@ -229,3 +236,93 @@ def test_full_multi_user_upload_and_scoring_flow(client: TestClient):
     )
     assert r_del_ok.status_code == 200
     assert r_del_ok.json()["affected_count"] == 1
+
+    # 9. Same shared VKN with different customer names must stay separate customers
+    from datetime import date
+    from decimal import Decimal
+
+    fake_branch_1 = ParsedStatement(
+        customer_name="X OTOMOTİV MERKEZ",
+        customer_vkn="3216549870",
+        currency="TRY",
+        page_count=1,
+        source_hash="branch_1_hash",
+        transactions=[
+            ParsedTransaction(
+                line_index=1,
+                page_number=1,
+                tx_date=date(2026, 12, 1),
+                title="Satış Faturası",
+                raw_description="Satış Faturası",
+                category=TransactionCategory.SATIS_FATURASI,
+                debit=Decimal("5000.00"),
+                credit=Decimal("0.00"),
+                running_balance=Decimal("5000.00"),
+            )
+        ],
+        reconciliation=ReconciliationReport(
+            passed=True,
+            computed_total_debit=Decimal("5000.00"),
+            computed_total_credit=Decimal("0.00"),
+            computed_closing_balance=Decimal("5000.00"),
+        ),
+    )
+    fake_branch_2 = ParsedStatement(
+        customer_name="Y OTOMOTİV ŞUBE",
+        customer_vkn="3216549870",
+        currency="TRY",
+        page_count=1,
+        source_hash="branch_2_hash",
+        transactions=[
+            ParsedTransaction(
+                line_index=1,
+                page_number=1,
+                tx_date=date(2026, 12, 2),
+                title="Satış Faturası",
+                raw_description="Satış Faturası",
+                category=TransactionCategory.SATIS_FATURASI,
+                debit=Decimal("9000.00"),
+                credit=Decimal("0.00"),
+                running_balance=Decimal("9000.00"),
+            )
+        ],
+        reconciliation=ReconciliationReport(
+            passed=True,
+            computed_total_debit=Decimal("9000.00"),
+            computed_total_credit=Decimal("0.00"),
+            computed_closing_balance=Decimal("9000.00"),
+        ),
+    )
+
+    with patch("app.services.analysis_service.parse_parasut_pdf_bytes", side_effect=[fake_branch_1, fake_branch_2]):
+        r_b = client.post(
+            "/api/statements/upload",
+            headers=analyst_headers,
+            files=[
+                ("files", ("b1.pdf", b"%PDF-1.4-b1", "application/pdf")),
+                ("files", ("b2.pdf", b"%PDF-1.4-b2", "application/pdf")),
+            ],
+        )
+    assert r_b.status_code == 200
+    assert r_b.json()["success_count"] == 2
+    all_after_branches = client.get("/api/customers", headers=viewer_headers).json()
+    b1 = next(c for c in all_after_branches if c["name"] == "X OTOMOTİV MERKEZ")
+    b2 = next(c for c in all_after_branches if c["name"] == "Y OTOMOTİV ŞUBE")
+    assert b1["id"] != b2["id"]
+    assert b1["net_balance"] == 5000.0
+    assert b2["net_balance"] == 9000.0
+
+    # Mismatched customer_id override must be rejected without mixing ledgers
+    fake_branch_2_v2 = fake_branch_2.model_copy(update={"source_hash": "branch_2_v2_hash"})
+    with patch("app.services.analysis_service.parse_parasut_pdf_bytes", return_value=fake_branch_2_v2):
+        r_mismatch = client.post(
+            "/api/statements/upload",
+            headers=analyst_headers,
+            data={"customer_id": str(b1["id"])},
+            files=[("files", ("wrong.pdf", b"%PDF-1.4-wrong", "application/pdf"))],
+        )
+    assert r_mismatch.status_code == 200
+    assert r_mismatch.json()["error_count"] == 1
+    assert r_mismatch.json()["results"][0]["code"] == "CUSTOMER_MISMATCH"
+    b1_detail = client.get(f"/api/customers/{b1['id']}", headers=viewer_headers).json()
+    assert len(b1_detail["transactions"]) == 1

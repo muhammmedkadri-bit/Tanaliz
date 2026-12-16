@@ -16,17 +16,20 @@ from app.config import (
     BOOTSTRAP_ADMIN_PASSWORD,
     CORS_ORIGINS,
 )
+from app.core.parser import is_placeholder_vkn
 from app.db.database import Base, SessionLocal, engine
 from app.db.models import User
 from app.routers import auth, customers, statements
 
 
 def _ensure_schema_migrations() -> None:
-    """Safely add new columns to existing SQLite/PostgreSQL databases."""
+    """Safely migrate existing SQLite/PostgreSQL databases without data loss."""
     inspector = inspect(engine)
     if "customers" not in inspector.get_table_names():
         return
     existing_cols = {col["name"] for col in inspector.get_columns("customers")}
+    dialect = engine.dialect.name
+
     with engine.begin() as conn:
         if "city" not in existing_cols:
             conn.execute(text("ALTER TABLE customers ADD COLUMN city VARCHAR(80)"))
@@ -36,6 +39,88 @@ def _ensure_schema_migrations() -> None:
                     "ALTER TABLE customers ADD COLUMN is_archived BOOLEAN NOT NULL DEFAULT FALSE"
                 )
             )
+
+        # Drop legacy UNIQUE constraint/index on customers.vkn so shared/branch VKNs never block or mix
+        if dialect == "postgresql":
+            for uq in inspector.get_unique_constraints("customers"):
+                if uq.get("column_names") == ["vkn"] and uq.get("name"):
+                    conn.execute(
+                        text(f'ALTER TABLE customers DROP CONSTRAINT IF EXISTS "{uq["name"]}"')
+                    )
+            for idx in inspector.get_indexes("customers"):
+                if idx.get("unique") and idx.get("column_names") == ["vkn"] and idx.get("name"):
+                    conn.execute(text(f'DROP INDEX IF EXISTS "{idx["name"]}"'))
+            conn.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_customers_vkn ON customers (vkn)")
+            )
+        elif dialect == "sqlite":
+            has_unique_vkn = any(
+                idx.get("unique") and idx.get("column_names") == ["vkn"]
+                for idx in inspector.get_indexes("customers")
+            )
+            if has_unique_vkn:
+                table_sql = conn.execute(
+                    text("SELECT sql FROM sqlite_master WHERE type='table' AND name='customers'")
+                ).scalar_one_or_none()
+                if table_sql and "UNIQUE" in table_sql.upper():
+                    conn.execute(text("PRAGMA foreign_keys=OFF"))
+                    conn.execute(
+                        text(
+                            """
+                            CREATE TABLE customers_new (
+                                id INTEGER PRIMARY KEY,
+                                name VARCHAR(255) NOT NULL,
+                                normalized_name VARCHAR(255) NOT NULL,
+                                vkn VARCHAR(32),
+                                address TEXT,
+                                city VARCHAR(80),
+                                currency VARCHAR(8) NOT NULL DEFAULT 'TRY',
+                                credit_limit NUMERIC(14, 2),
+                                is_archived BOOLEAN NOT NULL DEFAULT 0,
+                                notes TEXT,
+                                created_at DATETIME NOT NULL,
+                                updated_at DATETIME NOT NULL
+                            )
+                            """
+                        )
+                    )
+                    conn.execute(
+                        text(
+                            """
+                            INSERT INTO customers_new
+                                (id, name, normalized_name, vkn, address, city, currency, credit_limit, is_archived, notes, created_at, updated_at)
+                            SELECT
+                                id, name, normalized_name, vkn, address, city, currency, credit_limit, is_archived, notes, created_at, updated_at
+                            FROM customers
+                            """
+                        )
+                    )
+                    conn.execute(text("DROP TABLE customers"))
+                    conn.execute(text("ALTER TABLE customers_new RENAME TO customers"))
+                    conn.execute(
+                        text("CREATE INDEX IF NOT EXISTS ix_customers_normalized_name ON customers (normalized_name)")
+                    )
+                    conn.execute(
+                        text("CREATE INDEX IF NOT EXISTS ix_customers_vkn ON customers (vkn)")
+                    )
+                    conn.execute(
+                        text("CREATE INDEX IF NOT EXISTS ix_customers_city ON customers (city)")
+                    )
+                    conn.execute(
+                        text("CREATE INDEX IF NOT EXISTS ix_customers_is_archived ON customers (is_archived)")
+                    )
+                    conn.execute(text("PRAGMA foreign_keys=ON"))
+
+        # Clear any previously stored placeholder VKNs (e.g. 11111111111)
+        rows = conn.execute(
+            text("SELECT id, vkn FROM customers WHERE vkn IS NOT NULL")
+        ).fetchall()
+        for row_id, raw_vkn in rows:
+            if is_placeholder_vkn(raw_vkn):
+                conn.execute(
+                    text("UPDATE customers SET vkn = NULL WHERE id = :cid"),
+                    {"cid": row_id},
+                )
 
 
 def _bootstrap_admin_from_env() -> None:
