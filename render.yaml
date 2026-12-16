@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tanaliz-cari-analiz
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: TANALIZ_DATA_DIR
+        value: /app/data

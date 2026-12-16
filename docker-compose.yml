@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tanaliz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tanaliz_change_me}
+      POSTGRES_DB: tanaliz
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tanaliz"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://tanaliz:${POSTGRES_PASSWORD:-tanaliz_change_me}@db:5432/tanaliz
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change_this_to_a_long_random_secret_in_production}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Sistem Yöneticisi}
+    volumes:
+      - appdata:/app/data
+
+volumes:
+  pgdata:
+  appdata:

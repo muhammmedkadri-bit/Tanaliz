@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+backend/.venv/
+backend/data/
+backend/static/
+.pytest_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Env & local secrets
+.env
+*.db
+
+# Customer financial PDFs (keep private, never push to Git)
+*.pdf
+
+# OS
+.DS_Store
+*.tsbuildinfo

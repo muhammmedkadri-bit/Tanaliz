@@ -1,0 +1,251 @@
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { UserPlus } from 'lucide-react'
+import { api } from '../api'
+import type { User, UserRole } from '../types'
+import { roleLabel } from '../utils/format'
+
+interface UsersViewProps {
+  currentUser: User
+}
+
+export function UsersView({ currentUser }: UsersViewProps) {
+  const [users, setUsers] = useState<User[]>([])
+  const [loading, setLoading] = useState(true)
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [role, setRole] = useState<UserRole>('analyst')
+  const [statusMsg, setStatusMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const formHeadingId = useId()
+  const tableCaptionId = useId()
+
+  async function loadUsers() {
+    setLoading(true)
+    try {
+      const list = await api.listUsers()
+      setUsers(list)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kullanıcılar yüklenemedi.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadUsers()
+  }, [])
+
+  async function handleCreateUser(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setStatusMsg(null)
+    try {
+      await api.createUser({ email, full_name: fullName, password, role })
+      setFullName('')
+      setEmail('')
+      setPassword('')
+      setRole('analyst')
+      setStatusMsg('Yeni ekip üyesi oluşturuldu.')
+      await loadUsers()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kullanıcı oluşturulamadı.')
+    }
+  }
+
+  async function handleToggleActive(u: User) {
+    setError(null)
+    try {
+      await api.updateUser(u.id, { is_active: !u.is_active })
+      await loadUsers()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Güncelleme başarısız.')
+    }
+  }
+
+  async function handleRoleChange(u: User, newRole: UserRole) {
+    setError(null)
+    try {
+      await api.updateUser(u.id, { role: newRole })
+      await loadUsers()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Rol güncellenemedi.')
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div className="flex items-center gap-2.5 mb-4">
+          <UserPlus className="w-5 h-5 text-teal-700" />
+          <h2 id={formHeadingId} className="text-lg font-bold text-slate-900">
+            Yeni Ekip Üyesi Ekle
+          </h2>
+        </div>
+
+        <form
+          onSubmit={handleCreateUser}
+          aria-labelledby={formHeadingId}
+          className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
+        >
+          <div className="flex flex-col gap-1">
+            <label htmlFor="new-user-name" className="text-xs font-semibold text-slate-700">
+              Ad Soyad
+            </label>
+            <input
+              id="new-user-name"
+              name="full_name"
+              type="text"
+              required
+              minLength={2}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="new-user-email" className="text-xs font-semibold text-slate-700">
+              E-posta
+            </label>
+            <input
+              id="new-user-email"
+              name="email"
+              type="email"
+              spellCheck={false}
+              autoCapitalize="none"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="new-user-pass" className="text-xs font-semibold text-slate-700">
+              Geçici Şifre (min 8)
+            </label>
+            <input
+              id="new-user-pass"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="flex gap-2 items-end">
+            <div className="flex-1 flex flex-col gap-1">
+              <label htmlFor="new-user-role" className="text-xs font-semibold text-slate-700">
+                Yetki Rolü
+              </label>
+              <select
+                id="new-user-role"
+                name="role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as UserRole)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="analyst">Analist (Yükleme + Limit)</option>
+                <option value="viewer">İzleyici (Salt Okunur)</option>
+                <option value="admin">Yönetici (Tam Yetki)</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold px-4 py-2 cursor-pointer"
+            >
+              Ekle
+            </button>
+          </div>
+        </form>
+
+        <div role="status" aria-live="polite" className="mt-3">
+          {error && <p className="text-sm text-rose-700">{error}</p>}
+          {statusMsg && <p className="text-sm text-emerald-700">{statusMsg}</p>}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200">
+          <h3 id={tableCaptionId} className="text-base font-bold text-slate-900">
+            Şirket Kullanıcıları ({users.length})
+          </h3>
+          <p className="text-xs text-slate-500">
+            Tüm kullanıcılar aynı şirket cari havuzunu görür; yetkiler sadece düzenleme/yükleme işlemlerini sınırlar.
+          </p>
+        </div>
+
+        <div tabIndex={0} role="region" aria-labelledby={tableCaptionId} className="table-wrapper">
+          <table className="text-sm text-left">
+            <caption className="visually-hidden">Şirket kullanıcı listesi</caption>
+            <thead className="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200">
+              <tr>
+                <th scope="col" className="px-6 py-3 font-semibold">Ad Soyad</th>
+                <th scope="col" className="px-6 py-3 font-semibold">E-posta</th>
+                <th scope="col" className="px-6 py-3 font-semibold">Rol</th>
+                <th scope="col" className="px-6 py-3 font-semibold">Durum</th>
+                <th scope="col" className="px-6 py-3 font-semibold text-right">İşlem</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-6 text-center text-slate-500">
+                    Yükleniyor...
+                  </td>
+                </tr>
+              ) : (
+                users.map((u) => (
+                  <tr key={u.id} className="hover:bg-slate-50">
+                    <td className="px-6 py-3 font-medium text-slate-900">{u.full_name}</td>
+                    <td className="px-6 py-3 text-slate-600">{u.email}</td>
+                    <td className="px-6 py-3">
+                      <select
+                        aria-label={`${u.full_name} rolü`}
+                        value={u.role}
+                        disabled={u.id === currentUser.id}
+                        onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
+                        className="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white disabled:opacity-60"
+                      >
+                        <option value="admin">{roleLabel('admin')}</option>
+                        <option value="analyst">{roleLabel('analyst')}</option>
+                        <option value="viewer">{roleLabel('viewer')}</option>
+                      </select>
+                    </td>
+                    <td className="px-6 py-3">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          u.is_active
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {u.is_active ? 'Aktif' : 'Pasif'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-3 text-right">
+                      {u.id !== currentUser.id && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(u)}
+                          className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer"
+                        >
+                          {u.is_active ? 'Pasife Al' : 'Aktifleştir'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}

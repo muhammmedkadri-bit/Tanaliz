@@ -1,0 +1,136 @@
+import type {
+  CustomerDetail,
+  CustomerSummary,
+  DashboardSummary,
+  UploadResponse,
+  User,
+  UserRole,
+} from './types'
+
+const TOKEN_KEY = 'tanaliz_jwt_token'
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token)
+  } else {
+    localStorage.removeItem(TOKEN_KEY)
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredToken()
+  const headers = new Headers(init.headers)
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+  if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  const res = await fetch(path, { ...init, headers })
+  if (res.status === 401) {
+    setStoredToken(null)
+    window.dispatchEvent(new CustomEvent('tanaliz:unauthorized'))
+  }
+  if (!res.ok) {
+    let message = `İstek başarısız (${res.status})`
+    try {
+      const err = await res.json()
+      if (typeof err.detail === 'string') message = err.detail
+      else if (err.detail?.message) message = err.detail.message
+    } catch {
+      // ignore non-json
+    }
+    throw new Error(message)
+  }
+  if (res.status === 204) return undefined as T
+  return res.json() as Promise<T>
+}
+
+export const api = {
+  setupStatus: () => request<{ needs_setup: boolean }>('/api/auth/setup-status'),
+  setupAdmin: (payload: { email: string; full_name: string; password: string }) =>
+    request<{ access_token: string; user: User }>('/api/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { email: string; password: string }) =>
+    request<{ access_token: string; user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  me: () => request<User>('/api/auth/me'),
+  listUsers: () => request<User[]>('/api/users'),
+  createUser: (payload: {
+    email: string
+    full_name: string
+    password: string
+    role: UserRole
+  }) =>
+    request<User>('/api/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateUser: (
+    userId: number,
+    payload: { full_name?: string; role?: UserRole; is_active?: boolean; password?: string }
+  ) =>
+    request<User>(`/api/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  dashboardSummary: () => request<DashboardSummary>('/api/dashboard/summary'),
+  listCustomers: () => request<CustomerSummary[]>('/api/customers'),
+  getCustomerDetail: (id: number) => request<CustomerDetail>(`/api/customers/${id}`),
+  updateCustomer: (
+    id: number,
+    payload: {
+      name?: string
+      vkn?: string
+      credit_limit?: number
+      clear_credit_limit?: boolean
+      notes?: string
+    }
+  ) =>
+    request<CustomerSummary>(`/api/customers/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteCustomer: (id: number) =>
+    request<void>(`/api/customers/${id}`, { method: 'DELETE' }),
+  deleteUpload: (uploadId: number) =>
+    request<void>(`/api/statements/uploads/${uploadId}`, { method: 'DELETE' }),
+  uploadStatements: (files: File[], customerId?: number) => {
+    const formData = new FormData()
+    for (const file of files) {
+      formData.append('files', file)
+    }
+    if (customerId !== undefined) {
+      formData.append('customer_id', String(customerId))
+    }
+    return request<UploadResponse>('/api/statements/upload', {
+      method: 'POST',
+      body: formData,
+    })
+  },
+  downloadCustomerExcel: async (id: number, customerName: string) => {
+    const token = getStoredToken()
+    const res = await fetch(`/api/customers/${id}/export.xlsx`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!res.ok) throw new Error('Excel dosyası indirilemedi.')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${customerName}-cari-analiz.xlsx`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  },
+}
