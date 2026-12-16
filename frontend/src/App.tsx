@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   ArrowRight,
   Award,
+  Ban,
   Building2,
   FileUp,
   Home,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react'
 import { api, getStoredToken, setStoredToken } from './api'
 import { AuthView } from './components/AuthView'
+import { BlacklistView, isBlacklistedCustomer } from './components/BlacklistView'
 import { CityAveragesView } from './components/CityAveragesView'
 import { CustomerDetailView } from './components/CustomerDetailView'
 import { UploadDialog } from './components/UploadDialog'
@@ -34,7 +36,7 @@ import {
   scoreCardTheme,
 } from './utils/format'
 
-type NavSection = 'home' | 'customers' | 'cities' | 'users'
+type NavSection = 'home' | 'customers' | 'blacklist' | 'cities' | 'users'
 type SortOption =
   | 'score_asc'
   | 'score_desc'
@@ -50,6 +52,7 @@ export function App() {
 
   const [activeSection, setActiveSection] = useState<NavSection>('home')
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null)
+  const [detailOrigin, setDetailOrigin] = useState<'customers' | 'blacklist'>('customers')
   const [pageTransitioning, setPageTransitioning] = useState(false)
   const transitionTimerRef = useRef<number | null>(null)
 
@@ -152,10 +155,14 @@ export function App() {
     })
   }
 
-  function openCustomerDetail(customerId: number) {
+  function openCustomerDetail(
+    customerId: number,
+    origin: 'customers' | 'blacklist' = 'customers'
+  ) {
     setMobileMenuOpen(false)
     triggerPageTransition(() => {
-      setActiveSection('customers')
+      setDetailOrigin(origin)
+      setActiveSection(origin)
       setSelectedCustomerId(customerId)
     })
   }
@@ -192,6 +199,7 @@ export function App() {
 
   const activeCustomersCount = customers.filter((c) => !c.is_archived).length
   const archivedCustomersCount = customers.length - activeCustomersCount
+  const blacklistCount = customers.filter(isBlacklistedCustomer).length
 
   const availableCities = Array.from(
     new Set(customers.map((c) => c.city).filter((x): x is string => Boolean(x)))
@@ -274,6 +282,7 @@ export function App() {
   const navItems: { id: NavSection; label: string; icon: typeof Home; hidden?: boolean }[] = [
     { id: 'home', label: 'Ana Sayfa', icon: Home },
     { id: 'customers', label: 'Müşteriler', icon: Building2 },
+    { id: 'blacklist', label: 'Kara Liste', icon: Ban },
     { id: 'cities', label: 'Şehir Ortalamaları', icon: MapPin },
     {
       id: 'users',
@@ -359,6 +368,17 @@ export function App() {
                       }`}
                     >
                       {activeCustomersCount}
+                    </span>
+                  )}
+                  {item.id === 'blacklist' && blacklistCount > 0 && (
+                    <span
+                      className={`text-[11px] px-1.5 py-0.5 rounded font-semibold tabular-nums ${
+                        isActive
+                          ? 'bg-[#e60000] text-white'
+                          : 'bg-red-50 text-[#e60000]'
+                      }`}
+                    >
+                      {blacklistCount}
                     </span>
                   )}
                 </button>
@@ -500,19 +520,28 @@ export function App() {
                 handleNavigate('customers')
               }}
             />
-          ) : activeSection === 'customers' && selectedCustomerId !== null ? (
+          ) : (activeSection === 'customers' || activeSection === 'blacklist') &&
+            selectedCustomerId !== null ? (
             <CustomerDetailView
               customerId={selectedCustomerId}
               userRole={user.role}
               refreshTrigger={refreshCounter}
               onBack={() =>
-                triggerPageTransition(() => setSelectedCustomerId(null))
+                triggerPageTransition(() => {
+                  setSelectedCustomerId(null)
+                  setActiveSection(detailOrigin)
+                })
               }
               onOpenUploadForCustomer={(id, name) => {
                 setUploadTarget({ id, name })
                 setUploadOpen(true)
               }}
               onCustomerChanged={() => setRefreshCounter((c) => c + 1)}
+            />
+          ) : activeSection === 'blacklist' ? (
+            <BlacklistView
+              customers={customers}
+              onSelectCustomer={(id) => openCustomerDetail(id, 'blacklist')}
             />
           ) : activeSection === 'home' ? (
             /* ANA SAYFA: 3 Modern Containers with Half-Blurred Red Left Icons + Bar & Pie Charts */

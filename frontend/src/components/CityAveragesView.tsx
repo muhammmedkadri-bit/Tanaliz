@@ -1,4 +1,5 @@
-import { ArrowRight, MapPin } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, MapPin, Search } from 'lucide-react'
 import type { CityAverage } from '../types'
 import { formatMoney } from '../utils/format'
 import { CityLandmarkWatermark, getCityLandmarkName } from './CityLandmarkWatermark'
@@ -8,21 +9,120 @@ interface CityAveragesViewProps {
   onSelectCity: (city: string) => void
 }
 
+type CityPerfFilter = 'ALL' | 'GOOD' | 'MID' | 'RISK' | 'HAS_RECEIVABLE'
+type CitySortOption =
+  | 'count_desc'
+  | 'score_desc'
+  | 'score_asc'
+  | 'receivable_desc'
+  | 'days_asc'
+  | 'name_asc'
+
 export function CityAveragesView({
   cityAverages,
   onSelectCity,
 }: CityAveragesViewProps) {
+  const [searchQuery, setSearchQuery] = useState('')
+  const [perfFilter, setPerfFilter] = useState<CityPerfFilter>('ALL')
+  const [sortBy, setSortBy] = useState<CitySortOption>('count_desc')
+
+  const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
+
+  const filteredCities = cityAverages
+    .filter((ca) => {
+      if (perfFilter === 'GOOD' && ca.avg_score_out_of_10 < 7.0) return false
+      if (
+        perfFilter === 'MID' &&
+        (ca.avg_score_out_of_10 < 5.0 || ca.avg_score_out_of_10 >= 7.0)
+      ) {
+        return false
+      }
+      if (perfFilter === 'RISK' && ca.avg_score_out_of_10 >= 5.0) return false
+      if (perfFilter === 'HAS_RECEIVABLE' && ca.total_open_receivable <= 0) return false
+
+      if (searchQuery.trim() !== '') {
+        const q = searchQuery.trim().toLocaleLowerCase('tr')
+        const landmark = getCityLandmarkName(ca.city).toLocaleLowerCase('tr')
+        if (
+          !ca.city.toLocaleLowerCase('tr').includes(q) &&
+          !landmark.includes(q)
+        ) {
+          return false
+        }
+      }
+      return true
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        case 'count_desc':
+          return b.customer_count - a.customer_count
+        case 'score_desc':
+          return b.avg_score_out_of_10 - a.avg_score_out_of_10
+        case 'score_asc':
+          return a.avg_score_out_of_10 - b.avg_score_out_of_10
+        case 'receivable_desc':
+          return b.total_open_receivable - a.total_open_receivable
+        case 'days_asc':
+          return a.avg_blended_debt_days - b.avg_blended_debt_days
+        case 'name_asc':
+          return collator.compare(a.city, b.city)
+      }
+    })
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-            Şehir Ortalamaları ({cityAverages.length})
+            Şehir Ortalamaları ({filteredCities.length})
           </h1>
           <p className="text-xs text-neutral-500 mt-0.5">
             Aktif müşteri carilerinin illere göre ortalama puan, borç eritme hızı ve alacak dağılımı
           </p>
         </div>
+
+        {cityAverages.length > 0 && (
+          <search className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                aria-label="Şehir veya simge ara"
+                placeholder="Şehir ara..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-xs shadow-xs w-48"
+              />
+            </div>
+
+            <select
+              aria-label="Şehir performans filtresi"
+              value={perfFilter}
+              onChange={(e) => setPerfFilter(e.target.value as CityPerfFilter)}
+              className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
+            >
+              <option value="ALL">Tüm Şehirler</option>
+              <option value="GOOD">İyi Performans (≥ 7,00)</option>
+              <option value="MID">Orta / Takip (5,00–6,99)</option>
+              <option value="RISK">Yüksek Risk (&lt; 5,00)</option>
+              <option value="HAS_RECEIVABLE">Açık Alacağı Olanlar</option>
+            </select>
+
+            <select
+              aria-label="Şehir sıralama ölçütü"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as CitySortOption)}
+              className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
+            >
+              <option value="count_desc">Cari Sayısı: Çok → Az</option>
+              <option value="score_desc">Ortalama Puan: Yüksek → Düşük</option>
+              <option value="score_asc">Ortalama Puan: Düşük → Yüksek</option>
+              <option value="receivable_desc">Açık Alacak: En Yüksek</option>
+              <option value="days_asc">Ort. Eritme: En Hızlı</option>
+              <option value="name_asc">Şehir Adı: A → Z</option>
+            </select>
+          </search>
+        )}
       </div>
 
       {cityAverages.length === 0 ? (
@@ -33,9 +133,25 @@ export function CityAveragesView({
             Müşteri kartına girip şehir seçtiğinizde şehir ortalamaları burada otomatik oluşur.
           </p>
         </div>
+      ) : filteredCities.length === 0 ? (
+        <div className="bg-white rounded-xl border border-dashed border-neutral-300 p-12 text-center space-y-2">
+          <p className="text-sm font-medium text-neutral-600">
+            Arama veya filtre kriterlerine uyan şehir bulunamadı.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('')
+              setPerfFilter('ALL')
+            }}
+            className="text-xs font-semibold text-[#e60000] hover:underline cursor-pointer"
+          >
+            Filtreleri Temizle
+          </button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {cityAverages.map((ca) => {
+          {filteredCities.map((ca) => {
             const landmarkTitle = getCityLandmarkName(ca.city)
             const scoreColor =
               ca.avg_score_out_of_10 >= 8.5
