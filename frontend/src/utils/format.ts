@@ -41,13 +41,52 @@ export function gradeBadgeClass(grade: string): string {
     case 'A':
       return 'bg-emerald-50 text-emerald-800 border-emerald-200'
     case 'B':
-      return 'bg-neutral-100 text-neutral-800 border-neutral-300'
+      return 'bg-teal-50 text-teal-800 border-teal-200'
     case 'C':
       return 'bg-amber-50 text-amber-800 border-amber-200'
     case 'D':
       return 'bg-orange-50 text-orange-800 border-orange-200'
     default:
       return 'bg-red-50 text-[#e60000] border-red-200'
+  }
+}
+
+export function scoreCardTheme(grade: string): {
+  card: string
+  topBar: string
+  watermark: string
+} {
+  switch (grade) {
+    case 'A':
+      return {
+        card: 'border-emerald-400 bg-emerald-50/40 hover:border-emerald-600',
+        topBar: 'bg-emerald-600',
+        watermark: 'text-emerald-600/[0.08] group-hover:text-emerald-600/[0.14]',
+      }
+    case 'B':
+      return {
+        card: 'border-teal-400 bg-teal-50/35 hover:border-teal-600',
+        topBar: 'bg-teal-600',
+        watermark: 'text-teal-600/[0.08] group-hover:text-teal-600/[0.14]',
+      }
+    case 'C':
+      return {
+        card: 'border-amber-400 bg-amber-50/40 hover:border-amber-600',
+        topBar: 'bg-amber-500',
+        watermark: 'text-amber-600/[0.09] group-hover:text-amber-600/[0.15]',
+      }
+    case 'D':
+      return {
+        card: 'border-orange-400 bg-orange-50/45 hover:border-orange-600',
+        topBar: 'bg-orange-500',
+        watermark: 'text-orange-600/[0.09] group-hover:text-orange-600/[0.15]',
+      }
+    default:
+      return {
+        card: 'border-[#e60000] bg-red-50/45 hover:border-[#b30000]',
+        topBar: 'bg-[#e60000]',
+        watermark: 'text-[#e60000]/[0.09] group-hover:text-[#e60000]/[0.15]',
+      }
   }
 }
 

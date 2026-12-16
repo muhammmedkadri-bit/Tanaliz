@@ -25,11 +25,12 @@ import { UploadDialog } from './components/UploadDialog'
 import { UsersView } from './components/UsersModal'
 import type { CustomerSummary, DashboardSummary, User } from './types'
 import {
+  formatDateTr,
   formatMoney,
-  formatPct,
   gradeBadgeClass,
   limitStatusBadge,
   roleLabel,
+  scoreCardTheme,
 } from './utils/format'
 
 type NavSection = 'home' | 'customers' | 'users'
@@ -966,11 +967,11 @@ export function App() {
                 </section>
               )}
 
-              {/* Multi-Select & Bulk Action Toolbar */}
-              {canUpload && filteredCustomers.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-neutral-200 px-4 py-2.5 text-xs">
+              {/* Multi-Select & Bulk Action Toolbar (visible only when >= 1 customer selected) */}
+              {canUpload && selectedIds.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#e60000]/40 px-4 py-2.5 text-xs shadow-xs">
                   <div className="flex items-center gap-3">
-                    <label className="inline-flex items-center gap-2 font-semibold text-neutral-700 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 font-semibold text-neutral-900 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={
@@ -982,55 +983,51 @@ export function App() {
                       />
                       <span>Tümünü Seç ({filteredCustomers.length})</span>
                     </label>
-                    {selectedIds.length > 0 && (
-                      <span className="font-bold text-[#e60000] tabular-nums">
-                        {selectedIds.length} müşteri seçildi
-                      </span>
-                    )}
+                    <span className="font-bold text-[#e60000] tabular-nums">
+                      {selectedIds.length} müşteri seçildi
+                    </span>
                   </div>
 
-                  {selectedIds.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {archiveView === 'active' ? (
-                        <button
-                          type="button"
-                          disabled={bulkBusy}
-                          onClick={() => void handleBulkAction('archive')}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
-                        >
-                          <Archive className="w-3.5 h-3.5" /> Seçilenleri Arşivle
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={bulkBusy}
-                          onClick={() => void handleBulkAction('unarchive')}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
-                        >
-                          <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
-                        </button>
-                      )}
-
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          disabled={bulkBusy}
-                          onClick={() => void handleBulkAction('delete')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3 py-1.5 font-semibold text-white cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Seçilenleri Sil
-                        </button>
-                      )}
-
+                  <div className="flex flex-wrap items-center gap-2">
+                    {archiveView === 'active' ? (
                       <button
                         type="button"
-                        onClick={() => setSelectedIds([])}
-                        className="text-neutral-500 hover:text-neutral-900 px-2 py-1 cursor-pointer"
+                        disabled={bulkBusy}
+                        onClick={() => void handleBulkAction('archive')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
                       >
-                        Temizle
+                        <Archive className="w-3.5 h-3.5" /> Seçilenleri Arşivle
                       </button>
-                    </div>
-                  )}
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => void handleBulkAction('unarchive')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
+                      >
+                        <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
+                      </button>
+                    )}
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => void handleBulkAction('delete')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3 py-1.5 font-semibold text-white cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Seçilenleri Sil
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIds([])}
+                      className="text-neutral-500 hover:text-neutral-900 px-2 py-1 cursor-pointer"
+                    >
+                      Temizle
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1044,33 +1041,33 @@ export function App() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {filteredCustomers.map((c) => {
                     const lBadge = limitStatusBadge(c.credit_limit_status)
+                    const theme = scoreCardTheme(c.risk_grade)
                     const isSelected = selectedIds.includes(c.id)
+                    const showCheckbox = isSelected || selectedIds.length > 0
                     return (
                       <article
                         key={c.id}
                         onClick={() => openCustomerDetail(c.id)}
-                        className={`group relative overflow-hidden bg-white rounded-xl border p-5 text-left transition-all hover:shadow-md flex flex-col justify-between gap-4 cursor-pointer ${
-                          isSelected
-                            ? 'border-[#e60000] ring-2 ring-[#e60000]/30 bg-[#fff5f5]/30'
-                            : 'border-[#e60000]/35 hover:border-[#e60000]'
-                        }`}
+                        className={`group relative overflow-hidden rounded-xl border p-5 text-left transition-all hover:shadow-md flex flex-col justify-between gap-4 cursor-pointer ${
+                          theme.card
+                        } ${isSelected ? 'ring-2 ring-[#e60000]' : ''}`}
                       >
-                        {/* Top subtle red bar on hover */}
+                        {/* Top score-colored bar */}
                         <span
                           aria-hidden="true"
-                          className="absolute inset-x-0 top-0 h-0.5 bg-[#e60000]/75 group-hover:h-1 transition-all"
+                          className={`absolute inset-x-0 top-0 h-1 transition-all ${theme.topBar}`}
                         />
 
-                        {/* Left half blurred red company icon watermark */}
+                        {/* Left half blurred watermark icon */}
                         <Building2
                           aria-hidden="true"
-                          className="pointer-events-none absolute -left-7 top-1/2 -translate-y-1/2 w-28 h-28 text-[#e60000]/[0.08] blur-[1.2px] group-hover:text-[#e60000]/[0.13] transition-colors"
+                          className={`pointer-events-none absolute -left-7 top-1/2 -translate-y-1/2 w-28 h-28 blur-[1.2px] transition-colors ${theme.watermark}`}
                         />
 
                         {/* Foreground content */}
                         <div className="relative z-10 space-y-4">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-start gap-2.5 min-w-0">
+                            <div className="flex items-start gap-2 min-w-0">
                               {canUpload && (
                                 <input
                                   type="checkbox"
@@ -1078,32 +1075,30 @@ export function App() {
                                   checked={isSelected}
                                   onClick={(e) => e.stopPropagation()}
                                   onChange={() => toggleSelectCustomer(c.id)}
-                                  className="mt-0.5 w-4 h-4 accent-[#e60000] rounded shrink-0 cursor-pointer"
+                                  className={`mt-0.5 accent-[#e60000] rounded shrink-0 cursor-pointer transition-all ${
+                                    showCheckbox
+                                      ? 'w-4 h-4 opacity-100'
+                                      : 'w-0 h-4 opacity-0 group-hover:w-4 group-hover:opacity-100 focus:w-4 focus:opacity-100'
+                                  }`}
                                 />
                               )}
-                              <div className="min-w-0">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    openCustomerDetail(c.id)
-                                  }}
-                                  className="text-left text-sm font-extrabold text-[#e60000] hover:underline line-clamp-2 leading-snug cursor-pointer"
-                                >
-                                  {c.name}
-                                </button>
-                                <p className="text-[11px] text-neutral-500 mt-1 tabular-nums flex flex-wrap items-center gap-x-2">
-                                  <span>{c.vkn ? `VKN: ${c.vkn}` : 'VKN yok'}</span>
-                                  <span>• {c.tx_count} işlem</span>
-                                  {c.city && (
-                                    <span className="inline-flex items-center gap-0.5 text-neutral-700 font-medium">
-                                      • <MapPin className="w-3 h-3 text-[#e60000]" /> {c.city}
-                                    </span>
-                                  )}
-                                </p>
-                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  openCustomerDetail(c.id)
+                                }}
+                                className="text-left text-sm font-extrabold text-[#e60000] hover:underline line-clamp-2 leading-snug cursor-pointer"
+                              >
+                                {c.name}
+                              </button>
                             </div>
-                            <div className="flex flex-col items-end shrink-0">
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-neutral-800">
+                                <MapPin className="w-3 h-3 text-[#e60000]" aria-hidden="true" />
+                                {c.city || 'Belirsiz'}
+                              </span>
                               <span
                                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-extrabold tabular-nums ${gradeBadgeClass(
                                   c.risk_grade
@@ -1114,9 +1109,9 @@ export function App() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-neutral-100 text-xs tabular-nums">
+                          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-neutral-200/70 text-xs tabular-nums">
                             <div>
-                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
+                              <span className="text-[10px] font-bold uppercase text-neutral-900 block">
                                 Güncel Bakiye
                               </span>
                               <span
@@ -1129,28 +1124,31 @@ export function App() {
                             </div>
 
                             <div>
-                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
-                                Satış Cirosu
+                              <span className="text-[10px] font-bold uppercase text-neutral-900 block">
+                                Toplam Ciro
                               </span>
-                              <span className="font-semibold text-neutral-800 text-sm mt-0.5 block">
+                              <span className="font-semibold text-neutral-900 text-sm mt-0.5 block">
                                 {formatMoney(c.satis_faturasi_tutari, c.currency)}
                               </span>
                             </div>
 
                             <div>
-                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
-                                Tahsilat Oranı
+                              <span className="text-[10px] font-bold uppercase text-neutral-900 block">
+                                Son Alış / Son Ödeme
                               </span>
-                              <span className="font-semibold text-neutral-800 mt-0.5 block">
-                                {formatPct(c.brut_borc_kapatma_orani)}
+                              <span className="font-medium text-neutral-800 text-[11px] mt-0.5 block leading-tight">
+                                Alış: {formatDateTr(c.son_satis_tarihi)}
+                              </span>
+                              <span className="font-medium text-neutral-800 text-[11px] block leading-tight">
+                                Ödeme: {formatDateTr(c.son_odeme_tarihi)}
                               </span>
                             </div>
 
                             <div>
-                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
+                              <span className="text-[10px] font-bold uppercase text-neutral-900 block">
                                 Eritme Hızı
                               </span>
-                              <span className="font-semibold text-neutral-800 mt-0.5 inline-flex items-center gap-1">
+                              <span className="font-semibold text-neutral-900 mt-0.5 inline-flex items-center gap-1">
                                 {c.blended_debt_days.toFixed(1)} gün
                                 {c.oldest_open_age_days > 90 && (
                                   <AlertTriangle
@@ -1163,7 +1161,7 @@ export function App() {
                           </div>
                         </div>
 
-                        <div className="relative z-10 pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
+                        <div className="relative z-10 pt-3 border-t border-neutral-200/70 flex items-center justify-between gap-2">
                           <span
                             className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${lBadge.className}`}
                           >

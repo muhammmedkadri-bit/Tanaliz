@@ -278,17 +278,24 @@ def compute_statement_statistics(
 
     active_months: set[tuple[int, int]] = set()
     last_tx_date: Optional[date] = None
+    last_sale_date: Optional[date] = None
     last_collection_date: Optional[date] = None
+    last_payment_date: Optional[date] = None
 
     for tx in statement.transactions:
         active_months.add((tx.tx_date.year, tx.tx_date.month))
         if last_tx_date is None or tx.tx_date > last_tx_date:
             last_tx_date = tx.tx_date
+        if tx.credit > ZERO:
+            if last_payment_date is None or tx.tx_date > last_payment_date:
+                last_payment_date = tx.tx_date
 
         if tx.category == TransactionCategory.SATIS_FATURASI:
             satis_tutari += tx.debit
             if tx.debit > ZERO:
                 satis_adedi += 1
+                if last_sale_date is None or tx.tx_date > last_sale_date:
+                    last_sale_date = tx.tx_date
         elif tx.category == TransactionCategory.ODEME_AKTARIM:
             odeme_tutari += tx.debit
             if tx.debit > ZERO:
@@ -359,6 +366,7 @@ def compute_statement_statistics(
         odeme_aktarim_adedi=odeme_adedi,
         tahsilat_tutari=tahsilat_tutari,
         tahsilat_adedi=tahsilat_adedi,
+        toplam_odenen=total_credit,
         iskonto_tutari=iskonto_tutari,
         iskonto_adedi=iskonto_adedi,
         alis_iade_fis_tutari=fis_alacak_tutari,
@@ -369,6 +377,8 @@ def compute_statement_statistics(
         ortalama_tahsilat_tutari=ortalama_tahsilat,
         aktif_ay_sayisi=len(active_months),
         son_islem_tarihi=last_tx_date,
+        son_satis_tarihi=last_sale_date,
         son_tahsilat_tarihi=last_collection_date,
+        son_odeme_tarihi=last_payment_date,
         son_tahsilattan_gecen_gun=son_tahsilat_gun,
     )

@@ -9,8 +9,10 @@ import {
   ChevronUp,
   Download,
   FileUp,
+  Hash,
   MapPin,
   Search,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react'
 import { api } from '../api'
@@ -208,16 +210,18 @@ export function CustomerDetailView({
   const cur = customer.currency
   const limitBadge = limitStatusBadge(score.credit_limit_status)
 
-  const filteredTxs = transactions.filter((t) => {
-    if (txCategory !== 'ALL' && t.category !== txCategory) return false
-    if (txSearch.trim() !== '') {
-      const q = txSearch.toLowerCase()
-      const matchTitle = t.title.toLowerCase().includes(q)
-      const matchInv = (t.invoice_no ?? '').toLowerCase().includes(q)
-      if (!matchTitle && !matchInv) return false
-    }
-    return true
-  })
+  const filteredTxs = [...transactions]
+    .filter((t) => {
+      if (txCategory !== 'ALL' && t.category !== txCategory) return false
+      if (txSearch.trim() !== '') {
+        const q = txSearch.toLowerCase()
+        const matchTitle = t.title.toLowerCase().includes(q)
+        const matchInv = (t.invoice_no ?? '').toLowerCase().includes(q)
+        if (!matchTitle && !matchInv) return false
+      }
+      return true
+    })
+    .sort((a, b) => b.tx_date.localeCompare(a.tx_date) || b.line_index - a.line_index)
 
   return (
     <div className="space-y-4">
@@ -265,45 +269,62 @@ export function CustomerDetailView({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-500">
-              <span>{customer.vkn ? `VKN: ${customer.vkn}` : 'VKN yok'}</span>
-              {customer.address && <span className="truncate max-w-md">{customer.address}</span>}
-              <span>
-                Veri Güveni: <strong className="text-neutral-700">{score.data_confidence}</strong> (
-                {transactions.length} işlem)
-              </span>
+            {/* Vertical modern icon-labeled info stack: VKN, Adres, Veri Güveni */}
+            <div className="space-y-1.5 pt-1 text-xs text-neutral-700">
+              <div className="flex items-center gap-2">
+                <Hash className="w-3.5 h-3.5 text-[#e60000] shrink-0" aria-hidden="true" />
+                <span className="text-neutral-500">VKN / TCKN:</span>
+                <span className="font-semibold text-neutral-900 tabular-nums">
+                  {customer.vkn || 'Kayıtlı Değil'}
+                </span>
+              </div>
 
-              {/* City Selector inside Customer Header */}
-              <div className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#e60000]" aria-hidden="true" />
-                <label htmlFor="customer-city-select" className="visually-hidden">
-                  Müşteri Şehri
-                </label>
-                <select
-                  id="customer-city-select"
-                  aria-label="Müşteri şehri"
-                  disabled={!canEdit || savingCity}
-                  value={customer.city ?? ''}
-                  onChange={(e) => void handleCityChange(e.target.value)}
-                  className="rounded-md border border-neutral-300 bg-white px-2 py-0.5 text-xs font-semibold text-neutral-800 disabled:bg-neutral-100"
-                >
-                  <option value="">Şehir Seçin...</option>
-                  {TURKISH_PROVINCES.map((prov) => (
-                    <option key={prov} value={prov}>
-                      {prov}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex items-start gap-2">
+                <MapPin className="w-3.5 h-3.5 text-[#e60000] shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="text-neutral-500 shrink-0">Adres:</span>
+                <span className="font-medium text-neutral-800">
+                  {customer.address || 'Adres belirtilmemiş'}
+                </span>
                 {city_benchmark && (
-                  <span className="text-[11px] text-neutral-500 bg-neutral-100 rounded px-2 py-0.5 tabular-nums">
+                  <span className="text-[11px] text-neutral-600 bg-neutral-100 rounded px-2 py-0.5 tabular-nums shrink-0">
                     {city_benchmark.city} Ort: <strong>{city_benchmark.avg_score_out_of_10.toFixed(2)}/10</strong> ({city_benchmark.customer_count} cari)
                   </span>
                 )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#e60000] shrink-0" aria-hidden="true" />
+                <span className="text-neutral-500">Veri Güveni:</span>
+                <span className="font-semibold text-neutral-900 tabular-nums">
+                  {score.data_confidence} ({transactions.length} işlem)
+                </span>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* City dropdown matching Excel button style, placed directly left of Excel */}
+            <div className="inline-flex items-center">
+              <label htmlFor="customer-city-select" className="visually-hidden">
+                Müşteri Şehri
+              </label>
+              <select
+                id="customer-city-select"
+                aria-label="Müşteri şehri"
+                disabled={!canEdit || savingCity}
+                value={customer.city ?? ''}
+                onChange={(e) => void handleCityChange(e.target.value)}
+                className="rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-700 cursor-pointer disabled:bg-neutral-100"
+              >
+                <option value="">Şehir Seç</option>
+                {TURKISH_PROVINCES.map((prov) => (
+                  <option key={prov} value={prov}>
+                    {prov}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <button
               type="button"
               onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
@@ -377,11 +398,11 @@ export function CustomerDetailView({
             >
               {formatMoney(fifo.net_balance, cur)}
             </p>
-            <p className="text-[11px] text-neutral-500 tabular-nums">
-              {fifo.net_balance < 0
-                ? `Müşteri alacaklı (avans)`
-                : `Brüt kapatma: ${formatPct(statistics.brut_borc_kapatma_orani)}`}
-            </p>
+            {fifo.net_balance < 0 && (
+              <p className="text-[11px] text-emerald-700 font-medium">
+                Müşteri alacaklı (avans)
+              </p>
+            )}
           </div>
 
           {/* 3. Borç Eritme Hızı */}
@@ -392,32 +413,22 @@ export function CustomerDetailView({
             <p className="mt-1 text-xl font-extrabold text-neutral-900 tabular-nums">
               {fifo.blended_debt_days.toFixed(1)} gün
             </p>
-            <p className="text-[11px] text-neutral-500 tabular-nums">
-              Kapanan ort:{' '}
-              {fifo.weighted_avg_closure_days !== null
-                ? `${fifo.weighted_avg_closure_days.toFixed(1)} gün`
-                : '-'}{' '}
-              • Son tahsilat:{' '}
-              {statistics.son_tahsilattan_gecen_gun !== null
-                ? `${statistics.son_tahsilattan_gecen_gun}g`
-                : '-'}
+            <p className="text-[11px] text-neutral-600 tabular-nums">
+              Son Satış: <strong>{formatDateTr(statistics.son_satis_tarihi)}</strong> • Son Tahsilat:{' '}
+              <strong>{formatDateTr(statistics.son_tahsilat_tarihi)}</strong>
             </p>
           </div>
 
-          {/* 4. Satış & Tahsilat Özeti */}
+          {/* 4. Toplam Ciro & Toplam Ödenen */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center tabular-nums">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-              Satış & Tahsilat
+              Toplam Ciro & Toplam Ödenen
             </span>
             <p className="mt-1 text-sm font-bold text-neutral-900">
-              Satış: {formatMoney(statistics.satis_faturasi_tutari, cur)}
+              Toplam Ciro: {formatMoney(statistics.satis_faturasi_tutari, cur)}
             </p>
-            <p className="text-xs font-semibold text-emerald-700">
-              Tahsilat: {formatMoney(statistics.tahsilat_tutari, cur)}
-            </p>
-            <p className="text-[10px] text-neutral-500">
-              Aktarım: {formatMoney(statistics.odeme_aktarim_tutari, cur)} • Fiş/İade:{' '}
-              {formatMoney(statistics.alis_iade_fis_tutari, cur)}
+            <p className="text-xs font-semibold text-emerald-700 mt-0.5">
+              Toplam Ödenen: {formatMoney(statistics.toplam_odenen, cur)}
             </p>
           </div>
         </div>
@@ -434,10 +445,10 @@ export function CustomerDetailView({
         )}
       </section>
 
-      {/* Compact Single-Screen Row: Score Breakdown Table + Credit Limit + Aging/History */}
+      {/* Compact Single-Screen Row: Score Breakdown Table + Credit Limit + Aging/History (Black Borders) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Compact Score Breakdown Table (5 cols) */}
-        <section className="lg:col-span-5 bg-white rounded-xl border border-neutral-200 p-4">
+        <section className="lg:col-span-5 bg-white rounded-xl border border-neutral-900 p-4">
           <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700 mb-2.5">
             10 Üzerinden Puan Kırılımı
           </h2>
@@ -469,7 +480,7 @@ export function CustomerDetailView({
         </section>
 
         {/* Compact Credit Risk Limit (4 cols) */}
-        <section className="lg:col-span-4 bg-white rounded-xl border border-neutral-200 p-4 flex flex-col justify-between">
+        <section className="lg:col-span-4 bg-white rounded-xl border border-neutral-900 p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
@@ -560,7 +571,7 @@ export function CustomerDetailView({
         </section>
 
         {/* Compact Aging + Uploads/History Summary (3 cols) */}
-        <section className="lg:col-span-3 bg-white rounded-xl border border-neutral-200 p-4 flex flex-col justify-between gap-3">
+        <section className="lg:col-span-3 bg-white rounded-xl border border-neutral-900 p-4 flex flex-col justify-between gap-3">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700 mb-2.5">
               Açık Bakiye Yaşı

@@ -132,6 +132,7 @@ class StatementStatistics(BaseModel):
     odeme_aktarim_adedi: int
     tahsilat_tutari: Decimal  # Includes cash, POS, transfers, and service/expense offsets
     tahsilat_adedi: int
+    toplam_odenen: Decimal  # All credits combined: collections, offsets, discounts, purchase/return slips
     iskonto_tutari: Decimal
     iskonto_adedi: int
     alis_iade_fis_tutari: Decimal
@@ -142,7 +143,9 @@ class StatementStatistics(BaseModel):
     ortalama_tahsilat_tutari: Decimal
     aktif_ay_sayisi: int
     son_islem_tarihi: Optional[date] = None
+    son_satis_tarihi: Optional[date] = None
     son_tahsilat_tarihi: Optional[date] = None
+    son_odeme_tarihi: Optional[date] = None
     son_tahsilattan_gecen_gun: Optional[int] = None
 
 

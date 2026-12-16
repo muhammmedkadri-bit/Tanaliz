@@ -38,6 +38,9 @@ def test_parse_and_reconcile_mert_oto():
     assert stats.odeme_aktarim_tutari == Decimal("2250.00")
     assert stats.tahsilat_tutari == Decimal("6400.00")
     assert stats.alis_iade_fis_tutari == Decimal("750.00")
+    assert stats.toplam_odenen == Decimal("7150.00")
+    assert stats.son_satis_tarihi == date(2025, 11, 6)
+    assert stats.son_odeme_tarihi == date(2024, 9, 30)
     assert fifo.open_debt_amount == Decimal("4700.00")
     assert len(fifo.open_lots) == 2
 

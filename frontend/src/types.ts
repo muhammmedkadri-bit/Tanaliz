@@ -26,9 +26,12 @@ export interface CustomerSummary {
   unapplied_credit: number
   satis_faturasi_tutari: number
   tahsilat_tutari: number
+  toplam_odenen: number
   brut_borc_kapatma_orani: number
   blended_debt_days: number
   oldest_open_age_days: number
+  son_satis_tarihi: string | null
+  son_odeme_tarihi: string | null
   son_tahsilattan_gecen_gun: number | null
   score_out_of_10: number
   risk_grade: 'A' | 'B' | 'C' | 'D' | 'E'
@@ -120,6 +123,7 @@ export interface CustomerDetail {
     odeme_aktarim_adedi: number
     tahsilat_tutari: string
     tahsilat_adedi: number
+    toplam_odenen: string
     iskonto_tutari: string
     iskonto_adedi: number
     alis_iade_fis_tutari: string
@@ -130,7 +134,9 @@ export interface CustomerDetail {
     ortalama_tahsilat_tutari: string
     aktif_ay_sayisi: number
     son_islem_tarihi: string | null
+    son_satis_tarihi: string | null
     son_tahsilat_tarihi: string | null
+    son_odeme_tarihi: string | null
     son_tahsilattan_gecen_gun: number | null
   }
   fifo: {
