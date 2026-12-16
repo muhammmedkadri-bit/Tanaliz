@@ -131,8 +131,9 @@ export function CustomerDetailView({
 
   if (loading && !detail) {
     return (
-      <div className="bg-white rounded-xl border border-neutral-200 p-12 text-center text-sm text-neutral-500">
-        Müşteri analizi hesaplanıyor...
+      <div className="bg-white rounded-xl border border-[#e60000]/20 p-16 flex flex-col items-center justify-center gap-3">
+        <div className="w-8 h-8 rounded-full border-3 border-red-100 border-t-[#e60000] animate-spin" />
+        <p className="text-xs font-semibold text-neutral-600">Müşteri analizi hesaplanıyor...</p>
       </div>
     )
   }

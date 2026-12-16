@@ -1,10 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUpDown,
   Award,
-  BarChart3,
   Building2,
   FileUp,
   Home,
@@ -31,13 +29,13 @@ import {
 } from './utils/format'
 
 type NavSection = 'home' | 'customers' | 'users'
-type SortField =
-  | 'name'
-  | 'score_out_of_10'
-  | 'net_balance'
-  | 'satis_faturasi_tutari'
-  | 'brut_borc_kapatma_orani'
-  | 'blended_debt_days'
+type SortOption =
+  | 'score_asc'
+  | 'score_desc'
+  | 'balance_desc'
+  | 'sales_desc'
+  | 'days_desc'
+  | 'name_asc'
 
 export function App() {
   const [bootLoading, setBootLoading] = useState(true)
@@ -46,6 +44,8 @@ export function App() {
 
   const [activeSection, setActiveSection] = useState<NavSection>('home')
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null)
+  const [pageTransitioning, setPageTransitioning] = useState(false)
+  const transitionTimerRef = useRef<number | null>(null)
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
@@ -59,10 +59,8 @@ export function App() {
 
   const [searchQuery, setSearchQuery] = useState('')
   const [gradeFilter, setGradeFilter] = useState('ALL')
-  const [sortField, setSortField] = useState<SortField>('score_out_of_10')
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+  const [sortOption, setSortOption] = useState<SortOption>('score_asc')
 
-  const tableCaptionId = useId()
   const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 
   useEffect(() => {
@@ -87,7 +85,10 @@ export function App() {
       setSelectedCustomerId(null)
     }
     window.addEventListener('tanaliz:unauthorized', handleUnauth)
-    return () => window.removeEventListener('tanaliz:unauthorized', handleUnauth)
+    return () => {
+      window.removeEventListener('tanaliz:unauthorized', handleUnauth)
+      if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current)
+    }
   }, [])
 
   useEffect(() => {
@@ -121,25 +122,32 @@ export function App() {
     }
   }, [user, refreshCounter])
 
-  function handleSort(field: SortField) {
-    if (sortField === field) {
-      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortField(field)
-      setSortDir(field === 'name' ? 'asc' : 'desc')
+  function triggerPageTransition(action: () => void) {
+    if (transitionTimerRef.current) {
+      window.clearTimeout(transitionTimerRef.current)
     }
+    setPageTransitioning(true)
+    action()
+    transitionTimerRef.current = window.setTimeout(() => {
+      setPageTransitioning(false)
+    }, 240)
   }
 
   function handleNavigate(section: NavSection) {
-    setActiveSection(section)
-    setSelectedCustomerId(null)
     setMobileMenuOpen(false)
+    if (section === activeSection && selectedCustomerId === null) return
+    triggerPageTransition(() => {
+      setActiveSection(section)
+      setSelectedCustomerId(null)
+    })
   }
 
   function openCustomerDetail(customerId: number) {
-    setActiveSection('customers')
-    setSelectedCustomerId(customerId)
     setMobileMenuOpen(false)
+    triggerPageTransition(() => {
+      setActiveSection('customers')
+      setSelectedCustomerId(customerId)
+    })
   }
 
   function handleLogout() {
@@ -152,8 +160,9 @@ export function App() {
 
   if (bootLoading) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-sm text-neutral-500">
-        Sistem başlatılıyor...
+      <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center gap-3">
+        <div className="w-8 h-8 rounded-full border-3 border-red-100 border-t-[#e60000] animate-spin" />
+        <p className="text-xs font-semibold text-neutral-500">Sistem başlatılıyor...</p>
       </div>
     )
   }
@@ -182,11 +191,20 @@ export function App() {
       return true
     })
     .sort((a, b) => {
-      const factor = sortDir === 'asc' ? 1 : -1
-      if (sortField === 'name') {
-        return factor * collator.compare(a.name, b.name)
+      switch (sortOption) {
+        case 'score_asc':
+          return a.score_out_of_10 - b.score_out_of_10
+        case 'score_desc':
+          return b.score_out_of_10 - a.score_out_of_10
+        case 'balance_desc':
+          return b.net_balance - a.net_balance
+        case 'sales_desc':
+          return b.satis_faturasi_tutari - a.satis_faturasi_tutari
+        case 'days_desc':
+          return b.blended_debt_days - a.blended_debt_days
+        case 'name_asc':
+          return collator.compare(a.name, b.name)
       }
-      return factor * (a[sortField] - b[sortField])
     })
 
   const navItems: { id: NavSection; label: string; icon: typeof Home; hidden?: boolean }[] = [
@@ -210,7 +228,7 @@ export function App() {
             onClick={() => handleNavigate('home')}
             className="flex items-center gap-3 text-left cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#e60000] text-white flex items-center justify-center font-black text-sm shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#e60000] text-white flex items-center justify-center font-black text-base shrink-0 shadow-sm">
               T
             </div>
             <div>
@@ -321,14 +339,23 @@ export function App() {
     )
   }
 
-  const pageTitle =
-    activeSection === 'home'
-      ? 'Ana Sayfa'
-      : activeSection === 'users'
-        ? 'Ekip & Yetkiler'
-        : selectedCustomerId !== null
-          ? 'Müşteri Cari Detayı'
-          : 'Müşteriler'
+  // Calculations for Home Charts
+  const gradeCounts = (['A', 'B', 'C', 'D', 'E'] as const).map((g) => ({
+    grade: g,
+    count: summary?.grade_distribution[g] ?? 0,
+  }))
+  const maxGradeCount = Math.max(1, ...gradeCounts.map((g) => g.count))
+
+  const openRec = Math.max(0, summary?.total_open_receivable ?? 0)
+  const totalColl = Math.max(0, summary?.total_collections ?? 0)
+  const pieTotal = openRec + totalColl
+  const openPct = pieTotal > 0 ? (openRec / pieTotal) * 100 : 0
+  const collPct = pieTotal > 0 ? 100 - openPct : 100
+  const donutRadius = 54
+  const donutCircumference = 2 * Math.PI * donutRadius
+  const openArcLength = (openPct / 100) * donutCircumference
+
+  const showLoaderOverlay = pageTransitioning || (dataLoading && !summary)
 
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 flex">
@@ -347,54 +374,66 @@ export function App() {
         {renderSidebarInner(true)}
       </dialog>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Minimal Enterprise Top Bar */}
-        <header className="h-16 bg-white border-b border-neutral-200 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
+      {/* Main Content Area (Headerless on desktop, stretched edge-to-edge) */}
+      <div className="flex-1 min-w-0 flex flex-col relative">
+        {/* Top Page Transition Progress Bar */}
+        {showLoaderOverlay && (
+          <div
+            aria-hidden="true"
+            className="fixed top-0 left-0 lg:left-64 right-0 h-1 bg-red-100 z-50 overflow-hidden"
+          >
+            <div className="h-full w-1/2 bg-[#e60000] animate-page-progress" />
+          </div>
+        )}
+
+        {/* Mobile-only compact menu bar */}
+        <div className="lg:hidden h-14 bg-white border-b border-neutral-200 px-4 flex items-center justify-between sticky top-0 z-20">
+          <button
+            type="button"
+            aria-label="Menüyü aç"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen(true)}
+            className="inline-flex items-center gap-2 text-sm font-bold text-neutral-900 cursor-pointer"
+          >
+            <Menu className="w-5 h-5 text-[#e60000]" />
+            <span>TANALİZ</span>
+          </button>
+          {canUpload && (
             <button
               type="button"
-              aria-label="Menüyü aç"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+              onClick={() => {
+                setUploadTarget({})
+                setUploadOpen(true)
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
+              <FileUp className="w-3.5 h-3.5" /> PDF Yükle
             </button>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-neutral-900 truncate">{pageTitle}</p>
+          )}
+        </div>
+
+        <main className="flex-1 w-full px-4 sm:px-6 py-6 relative">
+          {showLoaderOverlay ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="min-h-[60vh] flex flex-col items-center justify-center gap-3"
+            >
+              <div className="w-10 h-10 rounded-full border-3 border-red-100 border-t-[#e60000] animate-spin" />
+              <p className="text-xs font-semibold tracking-wide text-neutral-500">
+                Yükleniyor...
+              </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {canUpload && (
-              <button
-                type="button"
-                onClick={() => {
-                  setUploadTarget({})
-                  setUploadOpen(true)
-                }}
-                className="lg:hidden inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-              >
-                <FileUp className="w-3.5 h-3.5" /> PDF Yükle
-              </button>
-            )}
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-neutral-500">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              Paraşüt FIFO Motoru Aktif
-            </span>
-          </div>
-        </header>
-
-        <main className="flex-1 w-full px-4 sm:px-6 py-5">
-          {activeSection === 'users' && user.role === 'admin' ? (
+          ) : activeSection === 'users' && user.role === 'admin' ? (
             <UsersView currentUser={user} />
           ) : activeSection === 'customers' && selectedCustomerId !== null ? (
             <CustomerDetailView
               customerId={selectedCustomerId}
               userRole={user.role}
               refreshTrigger={refreshCounter}
-              onBack={() => setSelectedCustomerId(null)}
+              onBack={() =>
+                triggerPageTransition(() => setSelectedCustomerId(null))
+              }
               onOpenUploadForCustomer={(id, name) => {
                 setUploadTarget({ id, name })
                 setUploadOpen(true)
@@ -402,15 +441,15 @@ export function App() {
               onCustomerChanged={() => setRefreshCounter((c) => c + 1)}
             />
           ) : activeSection === 'home' ? (
-            /* ANA SAYFA: 4 Minimalist Enterprise Containers */
-            <div className="space-y-5">
+            /* ANA SAYFA: 3 Modern Containers with Half-Blurred Red Left Icons + Bar & Pie Charts */
+            <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-xl font-bold tracking-tight text-neutral-900">
+                  <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
                     Genel Bakış
                   </h1>
                   <p className="text-xs text-neutral-500 mt-0.5">
-                    Portföy özeti: müşteri sayısı, toplam alacak, ortalama puan ve risk dağılımı
+                    Şirket cari portföyünüzün canlı müşteri dağılımı, alacak dengesi ve puan özeti
                   </p>
                 </div>
                 {customers.length > 0 && (
@@ -420,15 +459,15 @@ export function App() {
                       setGradeFilter('ALL')
                       handleNavigate('customers')
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:border-[#e60000] hover:text-[#e60000] px-3.5 py-2 text-xs font-semibold text-neutral-700 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#e60000]/30 bg-white hover:bg-[#fff5f5] hover:border-[#e60000] px-4 py-2 text-xs font-semibold text-[#e60000] transition-colors cursor-pointer"
                   >
-                    Müşterilere Git <ArrowRight className="w-3.5 h-3.5" />
+                    Tüm Müşteri Kartları <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
-              {!dataLoading && customers.length === 0 ? (
-                <div className="bg-white rounded-xl border border-dashed border-neutral-300 p-12 text-center space-y-3">
+              {customers.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-[#e60000]/30 p-14 text-center space-y-3">
                   <div className="w-12 h-12 rounded-xl bg-[#fff5f5] text-[#e60000] flex items-center justify-center mx-auto">
                     <FileUp className="w-6 h-6" />
                   </div>
@@ -454,176 +493,234 @@ export function App() {
                 </div>
               ) : (
                 summary && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Container 1: Toplam Müşteri Sayısı */}
-                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between relative overflow-hidden">
-                      <div className="absolute inset-x-0 top-0 h-1 bg-[#e60000]" />
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                            Toplam Müşteri Sayısı
-                          </span>
-                          <p className="mt-3 text-4xl font-extrabold text-neutral-900 tabular-nums">
-                            {summary.total_customers}
-                          </p>
-                        </div>
-                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
-                          <Users className="w-5 h-5" aria-hidden="true" />
-                        </div>
-                      </div>
-                      <div className="mt-6 pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-3 tabular-nums">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#e60000]">
-                            <span className="w-2 h-2 rounded-full bg-[#e60000]" />
-                            {summary.limit_exceeded_count} Limit Aşımı
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
-                            <span className="w-2 h-2 rounded-full bg-amber-500" />
-                            {summary.limit_warning_count} Sınırda
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGradeFilter('ALL')
-                            handleNavigate('customers')
-                          }}
-                          className="font-semibold text-[#e60000] hover:underline cursor-pointer"
-                        >
-                          Listeyi Aç →
-                        </button>
-                      </div>
-                    </section>
-
-                    {/* Container 2: Toplam Alacak */}
-                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                            Toplam Açık Alacak
-                          </span>
-                          <p className="mt-3 text-3xl sm:text-4xl font-extrabold text-neutral-900 tabular-nums">
-                            {formatMoney(summary.total_open_receivable)}
-                          </p>
-                        </div>
-                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
-                          <Wallet className="w-5 h-5" aria-hidden="true" />
-                        </div>
-                      </div>
-                      <div className="mt-6 pt-4 border-t border-neutral-100 grid grid-cols-2 gap-4 text-xs tabular-nums">
-                        <div>
-                          <span className="text-neutral-500 block">Toplam Satış Cirosu</span>
-                          <span className="font-bold text-neutral-900 text-sm mt-0.5 block">
-                            {formatMoney(summary.total_sales)}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-neutral-500 block">Toplam Tahsilat</span>
-                          <span className="font-bold text-emerald-700 text-sm mt-0.5 block">
-                            {formatMoney(summary.total_collections)}
-                          </span>
-                        </div>
-                      </div>
-                    </section>
-
-                    {/* Container 3: Ortalama Portföy Notu */}
-                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                            Ortalama Portföy Notu
-                          </span>
-                          <div className="mt-3 flex items-baseline gap-2 tabular-nums">
-                            <span className="text-4xl font-extrabold text-neutral-900">
-                              {summary.avg_score_out_of_10.toFixed(2)}
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    {/* Container 1: Toplam Müşteri Sayısı + Risk Sınıfı Dağılımı (Çubuk Grafik) */}
+                    <section className="relative overflow-hidden bg-white rounded-2xl border border-[#e60000]/25 p-6 flex flex-col justify-between shadow-xs">
+                      <Users
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-8 top-1/2 -translate-y-1/2 w-44 h-44 text-[#e60000]/[0.08] blur-[1.5px]"
+                      />
+                      <div className="relative z-10 flex flex-col h-full justify-between gap-6">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                              Toplam Müşteri Sayısı & Risk Dağılımı
                             </span>
-                            <span className="text-base font-semibold text-neutral-400">/ 10</span>
+                            <div className="mt-2 flex items-baseline gap-3">
+                              <span className="text-5xl font-black text-neutral-900 tabular-nums">
+                                {summary.total_customers}
+                              </span>
+                              <span className="text-xs font-semibold text-neutral-500">
+                                Aktif Cari
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2 text-xs tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1 font-semibold text-[#e60000]">
+                              {summary.limit_exceeded_count} Limit Aşımı
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 font-semibold text-amber-800">
+                              {summary.limit_warning_count} Sınırda
+                            </span>
                           </div>
                         </div>
-                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
-                          <Award className="w-5 h-5" aria-hidden="true" />
-                        </div>
-                      </div>
-                      <div className="mt-6 pt-4 border-t border-neutral-100 space-y-2">
-                        <div className="h-2.5 w-full rounded-full bg-neutral-100 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[#e60000] transition-all"
-                            style={{
-                              width: `${Math.min(100, summary.avg_score_out_of_10 * 10)}%`,
-                            }}
-                          />
-                        </div>
-                        <div className="flex justify-between text-xs text-neutral-500">
-                          <span>Genel Portföy Sağlığı</span>
-                          <span className="font-semibold text-neutral-800">
-                            {summary.avg_score_out_of_10 >= 8.5
-                              ? 'Çok İyi (Sınıf A)'
-                              : summary.avg_score_out_of_10 >= 7.0
-                                ? 'İyi (Sınıf B)'
-                                : summary.avg_score_out_of_10 >= 5.0
-                                  ? 'Orta / Takip (Sınıf C)'
-                                  : 'Yüksek Risk'}
-                          </span>
+
+                        {/* Vertical Bar Chart */}
+                        <div>
+                          <div className="flex items-end justify-between gap-3 h-40 pt-6 px-2 border-b border-neutral-200">
+                            {gradeCounts.map(({ grade, count }) => {
+                              const barPct = Math.round((count / maxGradeCount) * 100)
+                              const barColor =
+                                grade === 'E' || grade === 'D'
+                                  ? 'bg-[#e60000]'
+                                  : grade === 'C'
+                                    ? 'bg-amber-500'
+                                    : grade === 'B'
+                                      ? 'bg-neutral-800'
+                                      : 'bg-emerald-600'
+                              return (
+                                <button
+                                  key={grade}
+                                  type="button"
+                                  onClick={() => {
+                                    setGradeFilter(grade)
+                                    handleNavigate('customers')
+                                  }}
+                                  className="flex-1 h-full flex flex-col items-center justify-end group cursor-pointer"
+                                >
+                                  <span className="text-xs font-bold text-neutral-800 mb-1.5 tabular-nums group-hover:text-[#e60000]">
+                                    {count}
+                                  </span>
+                                  <div
+                                    className={`w-full max-w-12 rounded-t-lg transition-all group-hover:opacity-85 ${barColor}`}
+                                    style={{
+                                      height: count > 0 ? `${Math.max(12, barPct)}%` : '4px',
+                                      opacity: count > 0 ? 1 : 0.2,
+                                    }}
+                                  />
+                                </button>
+                              )
+                            })}
+                          </div>
+                          <div className="flex justify-between gap-3 px-2 pt-2">
+                            {gradeCounts.map(({ grade, count }) => {
+                              const share =
+                                summary.total_customers > 0
+                                  ? ((count / summary.total_customers) * 100).toFixed(0)
+                                  : '0'
+                              return (
+                                <div key={grade} className="flex-1 text-center">
+                                  <span className="text-xs font-bold text-neutral-800 block">
+                                    Sınıf {grade}
+                                  </span>
+                                  <span className="text-[11px] text-neutral-400 tabular-nums">
+                                    %{share}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
                         </div>
                       </div>
                     </section>
 
-                    {/* Container 4: Risk Sınıfı Dağılımı */}
-                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between">
-                      <div className="flex items-start justify-between gap-4 mb-4">
-                        <div>
-                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                            Risk Sınıfı Dağılımı
-                          </span>
-                          <p className="text-xs text-neutral-400 mt-0.5">
-                            Filtrelemek için bir risk sınıfına tıklayın
-                          </p>
+                    {/* Container 2: Toplam Alacak + Pasta Grafiği */}
+                    <section className="relative overflow-hidden bg-white rounded-2xl border border-[#e60000]/25 p-6 flex flex-col justify-between shadow-xs">
+                      <Wallet
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-8 top-1/2 -translate-y-1/2 w-44 h-44 text-[#e60000]/[0.08] blur-[1.5px]"
+                      />
+                      <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-6 h-full">
+                        <div className="flex-1 space-y-5 w-full">
+                          <div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                              Toplam Açık Alacak
+                            </span>
+                            <p className="mt-2 text-3xl sm:text-4xl font-black text-neutral-900 tabular-nums">
+                              {formatMoney(summary.total_open_receivable)}
+                            </p>
+                          </div>
+
+                          <div className="space-y-2.5 text-xs tabular-nums">
+                            <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+                              <span className="inline-flex items-center gap-2 text-neutral-600 font-medium">
+                                <span className="w-2.5 h-2.5 rounded-full bg-[#e60000]" />
+                                Açık Alacak Payı
+                              </span>
+                              <span className="font-bold text-[#e60000]">
+                                %{openPct.toFixed(1)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+                              <span className="inline-flex items-center gap-2 text-neutral-600 font-medium">
+                                <span className="w-2.5 h-2.5 rounded-full bg-neutral-900" />
+                                Toplam Tahsilat ({formatMoney(summary.total_collections)})
+                              </span>
+                              <span className="font-bold text-neutral-900">
+                                %{collPct.toFixed(1)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between pt-0.5">
+                              <span className="text-neutral-500">Toplam Satış Cirosu</span>
+                              <span className="font-bold text-neutral-900">
+                                {formatMoney(summary.total_sales)}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
-                          <BarChart3 className="w-5 h-5" aria-hidden="true" />
+
+                        {/* SVG Donut / Pie Chart */}
+                        <div className="shrink-0 flex flex-col items-center justify-center">
+                          <div className="relative w-40 h-40">
+                            <svg
+                              viewBox="0 0 140 140"
+                              className="w-full h-full -rotate-90"
+                              role="img"
+                              aria-label={`Tahsilat %${collPct.toFixed(1)}, Açık Alacak %${openPct.toFixed(1)}`}
+                            >
+                              <circle
+                                cx="70"
+                                cy="70"
+                                r={donutRadius}
+                                fill="none"
+                                stroke="#171717"
+                                strokeWidth="20"
+                              />
+                              <circle
+                                cx="70"
+                                cy="70"
+                                r={donutRadius}
+                                fill="none"
+                                stroke="#e60000"
+                                strokeWidth="20"
+                                strokeDasharray={`${openArcLength} ${donutCircumference}`}
+                                strokeLinecap="butt"
+                              />
+                            </svg>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                              <span className="text-[10px] font-bold uppercase text-neutral-400">
+                                Tahsilat
+                              </span>
+                              <span className="text-lg font-extrabold text-neutral-900 tabular-nums">
+                                %{collPct.toFixed(1)}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </div>
+                    </section>
 
-                      <div className="space-y-2.5">
-                        {(['A', 'B', 'C', 'D', 'E'] as const).map((grade) => {
-                          const count = summary.grade_distribution[grade] ?? 0
-                          const pct =
-                            summary.total_customers > 0
-                              ? (count / summary.total_customers) * 100
-                              : 0
-                          return (
-                            <button
-                              key={grade}
-                              type="button"
-                              onClick={() => {
-                                setGradeFilter(grade)
-                                handleNavigate('customers')
+                    {/* Container 3: Ortalama Portföy Notu (Full-Width Enterprise Hero Card) */}
+                    <section className="xl:col-span-2 relative overflow-hidden bg-white rounded-2xl border border-[#e60000]/25 p-6 shadow-xs">
+                      <Award
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-8 top-1/2 -translate-y-1/2 w-44 h-44 text-[#e60000]/[0.08] blur-[1.5px]"
+                      />
+                      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="space-y-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                            Ortalama Portföy Notu
+                          </span>
+                          <div className="flex items-baseline gap-3 tabular-nums">
+                            <span className="text-5xl font-black text-neutral-900">
+                              {summary.avg_score_out_of_10.toFixed(2)}
+                            </span>
+                            <span className="text-lg font-semibold text-neutral-400">/ 10</span>
+                            <span className="ml-2 inline-flex items-center rounded-lg bg-[#fff5f5] border border-red-200 px-3 py-1 text-xs font-bold text-[#e60000]">
+                              {summary.avg_score_out_of_10 >= 8.5
+                                ? 'Çok İyi Portföy (A)'
+                                : summary.avg_score_out_of_10 >= 7.0
+                                  ? 'İyi Seviye (B)'
+                                  : summary.avg_score_out_of_10 >= 5.0
+                                    ? 'Orta / Yakın Takip (C)'
+                                    : 'Yüksek Riskli Portföy'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 max-w-2xl space-y-2">
+                          <div className="flex justify-between text-xs font-semibold text-neutral-600">
+                            <span>Portföy Skor Ölçeği</span>
+                            <span className="tabular-nums text-[#e60000]">
+                              %{(summary.avg_score_out_of_10 * 10).toFixed(0)} Performans
+                            </span>
+                          </div>
+                          <div className="h-3.5 w-full rounded-full bg-neutral-100 overflow-hidden p-0.5 border border-neutral-200">
+                            <div
+                              className="h-full rounded-full bg-[#e60000] transition-all"
+                              style={{
+                                width: `${Math.min(100, summary.avg_score_out_of_10 * 10)}%`,
                               }}
-                              className="w-full text-left group space-y-1 rounded-lg px-2 py-1 -mx-2 hover:bg-neutral-50 transition-colors cursor-pointer"
-                            >
-                              <div className="flex justify-between text-xs">
-                                <span className="font-semibold text-neutral-700 group-hover:text-[#e60000]">
-                                  Sınıf {grade}
-                                </span>
-                                <span className="text-neutral-600 font-medium tabular-nums">
-                                  {count} müşteri ({pct.toFixed(0)}%)
-                                </span>
-                              </div>
-                              <div className="h-2 rounded-full bg-neutral-100 overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full transition-all ${
-                                    grade === 'E' || grade === 'D'
-                                      ? 'bg-[#e60000]'
-                                      : grade === 'C'
-                                        ? 'bg-amber-500'
-                                        : 'bg-neutral-800'
-                                  }`}
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </div>
-                            </button>
-                          )
-                        })}
+                            />
+                          </div>
+                          <div className="flex justify-between text-[11px] text-neutral-400 tabular-nums">
+                            <span>0 (Kritik)</span>
+                            <span>5.0 (Orta)</span>
+                            <span>7.0 (İyi)</span>
+                            <span>10.0 (Mükemmel)</span>
+                          </div>
+                        </div>
                       </div>
                     </section>
                   </div>
@@ -631,54 +728,36 @@ export function App() {
               )}
             </div>
           ) : (
-            /* MÜŞTERİLER: Full Portfolio Table */
-            <div className="space-y-6">
+            /* MÜŞTERİLER: 4-Column Modern Red-Borderline Customer Cards Grid (4x500 capable) */
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-xl font-bold tracking-tight text-neutral-900">
+                  <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
                     Müşteriler ({filteredCustomers.length})
                   </h1>
                   <p className="text-xs text-neutral-500 mt-0.5">
-                    Detaylı FIFO analizi, 10 üzerinden puan kırılımı ve risk limiti için müşteriye tıklayın.
+                    Detaylı FIFO analizi, 10 üzerinden puan kırılımı ve risk limiti için kart seçin
                   </p>
                 </div>
-                {canUpload && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUploadTarget({})
-                      setUploadOpen(true)
-                    }}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-                  >
-                    <FileUp className="w-4 h-4" /> PDF Ekstre Yükle
-                  </button>
-                )}
-              </div>
 
-              <div className="bg-white rounded-xl border border-neutral-200 overflow-hidden">
-                <div className="px-6 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
-                  <span id={tableCaptionId} className="text-xs font-bold uppercase tracking-wide text-neutral-500">
-                    Müşteri Cari Performans Tablosu
-                  </span>
-
+                <div className="flex flex-wrap items-center gap-2.5">
                   <search className="flex flex-wrap items-center gap-2">
                     <div className="relative">
                       <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="search"
                         aria-label="Müşteri ara"
-                        placeholder="Müşteri adı veya VKN ara..."
+                        placeholder="Müşteri adı veya VKN..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="rounded-lg border border-neutral-300 pl-9 pr-3 py-1.5 text-xs w-60"
+                        className="rounded-lg border border-neutral-300 bg-white pl-9 pr-3 py-2 text-xs w-56"
                       />
                     </div>
                     <select
                       aria-label="Risk sınıfı filtresi"
                       value={gradeFilter}
                       onChange={(e) => setGradeFilter(e.target.value)}
-                      className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs bg-white"
+                      className="rounded-lg border border-neutral-300 px-3 py-2 text-xs bg-white"
                     >
                       <option value="ALL">Tüm Sınıflar</option>
                       <option value="A">Sınıf A (8.5–10)</option>
@@ -687,228 +766,149 @@ export function App() {
                       <option value="D">Sınıf D (3.0–4.99)</option>
                       <option value="E">Sınıf E (&lt;3.0)</option>
                     </select>
+                    <select
+                      aria-label="Sıralama ölçütü"
+                      value={sortOption}
+                      onChange={(e) => setSortOption(e.target.value as SortOption)}
+                      className="rounded-lg border border-neutral-300 px-3 py-2 text-xs bg-white"
+                    >
+                      <option value="score_asc">Puan: Düşükten Yükseğe</option>
+                      <option value="score_desc">Puan: Yüksekten Düşüğe</option>
+                      <option value="balance_desc">Açık Bakiye: En Yüksek</option>
+                      <option value="sales_desc">Satış Cirosu: En Yüksek</option>
+                      <option value="days_desc">Eritme Hızı: En Yavaş</option>
+                      <option value="name_asc">İsim: A → Z</option>
+                    </select>
                   </search>
+
+                  {canUpload && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadTarget({})
+                        setUploadOpen(true)
+                      }}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <FileUp className="w-4 h-4" /> PDF Yükle
+                    </button>
+                  )}
                 </div>
+              </div>
 
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-labelledby={tableCaptionId}
-                  className="table-wrapper"
-                >
-                  <table className="text-sm text-left">
-                    <caption className="visually-hidden">Müşteri cari performans tablosu</caption>
-                    <thead className="bg-neutral-50 text-xs uppercase text-neutral-500 border-b border-neutral-200">
-                      <tr>
-                        <th
-                          scope="col"
-                          aria-sort={
-                            sortField === 'name'
-                              ? sortDir === 'asc'
-                                ? 'ascending'
-                                : 'descending'
-                              : undefined
-                          }
-                          className="font-semibold"
-                        >
-                          <button
-                            type="button"
-                            aria-description="Sıralanabilir"
-                            onClick={() => handleSort('name')}
-                            className="w-full px-5 py-3 flex items-center gap-1.5 text-left hover:text-neutral-900 cursor-pointer"
-                          >
-                            Müşteri <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </th>
+              {filteredCustomers.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-[#e60000]/30 p-12 text-center text-sm text-neutral-500">
+                  Kriterlere uyan müşteri carisi bulunamadı.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {filteredCustomers.map((c) => {
+                    const lBadge = limitStatusBadge(c.credit_limit_status)
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => openCustomerDetail(c.id)}
+                        className="group relative overflow-hidden bg-white rounded-xl border border-[#e60000]/30 hover:border-[#e60000] p-5 text-left transition-all hover:shadow-md flex flex-col justify-between gap-4 cursor-pointer"
+                      >
+                        {/* Top subtle red bar on hover */}
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-0 top-0 h-0.5 bg-[#e60000]/70 group-hover:h-1 transition-all"
+                        />
 
-                        <th
-                          scope="col"
-                          aria-sort={
-                            sortField === 'score_out_of_10'
-                              ? sortDir === 'asc'
-                                ? 'ascending'
-                                : 'descending'
-                              : undefined
-                          }
-                          className="font-semibold"
-                        >
-                          <button
-                            type="button"
-                            aria-description="Sıralanabilir"
-                            onClick={() => handleSort('score_out_of_10')}
-                            className="w-full px-4 py-3 flex items-center gap-1.5 hover:text-neutral-900 cursor-pointer"
-                          >
-                            Puan / 10 <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </th>
+                        {/* Left half blurred red company icon watermark */}
+                        <Building2
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -left-7 top-1/2 -translate-y-1/2 w-28 h-28 text-[#e60000]/[0.08] blur-[1.2px] group-hover:text-[#e60000]/[0.13] transition-colors"
+                        />
 
-                        <th
-                          scope="col"
-                          aria-sort={
-                            sortField === 'satis_faturasi_tutari'
-                              ? sortDir === 'asc'
-                                ? 'ascending'
-                                : 'descending'
-                              : undefined
-                          }
-                          className="font-semibold"
-                        >
-                          <button
-                            type="button"
-                            aria-description="Sıralanabilir"
-                            onClick={() => handleSort('satis_faturasi_tutari')}
-                            className="w-full px-4 py-3 flex items-center justify-end gap-1.5 hover:text-neutral-900 cursor-pointer"
-                          >
-                            Satış Cirosu <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </th>
+                        {/* Foreground content */}
+                        <div className="relative z-10 space-y-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h2 className="text-sm font-bold text-neutral-900 line-clamp-2 leading-snug group-hover:text-[#e60000] transition-colors">
+                                {c.name}
+                              </h2>
+                              <p className="text-[11px] text-neutral-500 mt-1 tabular-nums">
+                                {c.vkn ? `VKN: ${c.vkn}` : 'VKN yok'} • {c.tx_count} işlem
+                              </p>
+                            </div>
+                            <div className="flex flex-col items-end shrink-0">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-extrabold tabular-nums ${gradeBadgeClass(
+                                  c.risk_grade
+                                )}`}
+                              >
+                                {c.score_out_of_10.toFixed(2)} • {c.risk_grade}
+                              </span>
+                            </div>
+                          </div>
 
-                        <th
-                          scope="col"
-                          aria-sort={
-                            sortField === 'net_balance'
-                              ? sortDir === 'asc'
-                                ? 'ascending'
-                                : 'descending'
-                              : undefined
-                          }
-                          className="font-semibold"
-                        >
-                          <button
-                            type="button"
-                            aria-description="Sıralanabilir"
-                            onClick={() => handleSort('net_balance')}
-                            className="w-full px-4 py-3 flex items-center justify-end gap-1.5 hover:text-neutral-900 cursor-pointer"
-                          >
-                            Güncel Bakiye <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </th>
-
-                        <th
-                          scope="col"
-                          aria-sort={
-                            sortField === 'brut_borc_kapatma_orani'
-                              ? sortDir === 'asc'
-                                ? 'ascending'
-                                : 'descending'
-                              : undefined
-                          }
-                          className="font-semibold"
-                        >
-                          <button
-                            type="button"
-                            aria-description="Sıralanabilir"
-                            onClick={() => handleSort('brut_borc_kapatma_orani')}
-                            className="w-full px-4 py-3 flex items-center justify-end gap-1.5 hover:text-neutral-900 cursor-pointer"
-                          >
-                            Tahsilat % <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </th>
-
-                        <th
-                          scope="col"
-                          aria-sort={
-                            sortField === 'blended_debt_days'
-                              ? sortDir === 'asc'
-                                ? 'ascending'
-                                : 'descending'
-                              : undefined
-                          }
-                          className="font-semibold"
-                        >
-                          <button
-                            type="button"
-                            aria-description="Sıralanabilir"
-                            onClick={() => handleSort('blended_debt_days')}
-                            className="w-full px-4 py-3 flex items-center justify-end gap-1.5 hover:text-neutral-900 cursor-pointer"
-                          >
-                            Eritme Hızı <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </th>
-
-                        <th scope="col" className="px-4 py-3 font-semibold">
-                          Risk Limiti
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody className="divide-y divide-neutral-200">
-                      {filteredCustomers.length === 0 ? (
-                        <tr>
-                          <td colSpan={7} className="px-6 py-10 text-center text-sm text-neutral-500">
-                            Kriterlere uyan müşteri bulunamadı.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredCustomers.map((c) => {
-                          const lBadge = limitStatusBadge(c.credit_limit_status)
-                          return (
-                            <tr
-                              key={c.id}
-                              onClick={() => openCustomerDetail(c.id)}
-                              className="hover:bg-[#fff5f5]/70 cursor-pointer transition-colors"
-                            >
-                              <td className="px-5 py-3.5">
-                                <p className="font-semibold text-neutral-900">{c.name}</p>
-                                <p className="text-xs text-neutral-500 tabular-nums">
-                                  {c.vkn ? `VKN: ${c.vkn}` : 'VKN yok'} • {c.tx_count} işlem
-                                </p>
-                              </td>
-                              <td className="px-4 py-3.5 whitespace-nowrap">
-                                <div className="flex items-center gap-2 tabular-nums">
-                                  <span className="font-extrabold text-base text-neutral-900">
-                                    {c.score_out_of_10.toFixed(2)}
-                                  </span>
-                                  <span
-                                    className={`rounded-md border px-2 py-0.5 text-xs font-bold ${gradeBadgeClass(
-                                      c.risk_grade
-                                    )}`}
-                                  >
-                                    {c.risk_grade}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="px-4 py-3.5 text-right whitespace-nowrap font-mono text-xs text-neutral-700 tabular-nums">
-                                {formatMoney(c.satis_faturasi_tutari, c.currency)}
-                              </td>
-                              <td
-                                className={`px-4 py-3.5 text-right whitespace-nowrap font-mono text-xs font-semibold tabular-nums ${
+                          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-neutral-100 text-xs tabular-nums">
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
+                                Güncel Bakiye
+                              </span>
+                              <span
+                                className={`font-bold text-sm mt-0.5 block ${
                                   c.net_balance < 0 ? 'text-emerald-700' : 'text-neutral-900'
                                 }`}
                               >
                                 {formatMoney(c.net_balance, c.currency)}
-                              </td>
-                              <td className="px-4 py-3.5 text-right whitespace-nowrap font-medium text-xs text-neutral-700 tabular-nums">
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
+                                Satış Cirosu
+                              </span>
+                              <span className="font-semibold text-neutral-800 text-sm mt-0.5 block">
+                                {formatMoney(c.satis_faturasi_tutari, c.currency)}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
+                                Tahsilat Oranı
+                              </span>
+                              <span className="font-semibold text-neutral-800 mt-0.5 block">
                                 {formatPct(c.brut_borc_kapatma_orani)}
-                              </td>
-                              <td className="px-4 py-3.5 text-right whitespace-nowrap text-xs text-neutral-700 tabular-nums">
-                                <span className="font-semibold">
-                                  {c.blended_debt_days.toFixed(1)} gün
-                                </span>
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase text-neutral-400 block">
+                                Eritme Hızı
+                              </span>
+                              <span className="font-semibold text-neutral-800 mt-0.5 inline-flex items-center gap-1">
+                                {c.blended_debt_days.toFixed(1)} gün
                                 {c.oldest_open_age_days > 90 && (
-                                  <span
-                                    title="90 günden eski açık borç var"
-                                    className="inline-flex items-center ml-1.5 text-[#e60000]"
-                                  >
-                                    <AlertTriangle className="w-3.5 h-3.5" />
-                                  </span>
+                                  <AlertTriangle
+                                    className="w-3.5 h-3.5 text-[#e60000]"
+                                    aria-label="90 günden eski açık borç"
+                                  />
                                 )}
-                              </td>
-                              <td className="px-4 py-3.5 whitespace-nowrap">
-                                <span
-                                  className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${lBadge.className}`}
-                                >
-                                  {lBadge.label}
-                                </span>
-                              </td>
-                            </tr>
-                          )
-                        })
-                      )}
-                    </tbody>
-                  </table>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="relative z-10 pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${lBadge.className}`}
+                          >
+                            {lBadge.label}
+                          </span>
+                          <span className="text-xs font-semibold text-[#e60000] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                            Detay <ArrowRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
                 </div>
-              </div>
+              )}
             </div>
           )}
         </main>
