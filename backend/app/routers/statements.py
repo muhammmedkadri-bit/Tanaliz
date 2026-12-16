@@ -101,6 +101,7 @@ async def upload_statements(
             continue
 
         pdf_bytes = await f.read()
+        await f.close()
         try:
             res = ingest_statement_pdf(
                 db=db,
@@ -125,6 +126,8 @@ async def upload_statements(
                 )
             else:
                 results.append({"filename": fname, "status": "error", "error": str(detail)})
+        finally:
+            del pdf_bytes
 
     success_count = sum(1 for r in results if r["status"] == "ok")
     return {

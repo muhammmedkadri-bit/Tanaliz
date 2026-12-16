@@ -85,36 +85,13 @@ def _tx_dedup_key(base_sig: str, occ_idx: int) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def build_customer_analytics(
-    db: Session,
+def compute_customer_analytics_from_records(
     customer: Customer,
+    rows: list[LedgerTransaction],
+    uploads: list[StatementUpload],
     as_of_date: Optional[date] = None,
 ) -> tuple[ParsedStatement, FifoAnalysis, StatementStatistics, ScoreResult]:
-    """Reconstruct customer ledger from DB and run deterministic FIFO + scoring."""
-    rows = (
-        db.execute(
-            select(LedgerTransaction)
-            .where(LedgerTransaction.customer_id == customer.id)
-            .order_by(
-                LedgerTransaction.tx_date.asc(),
-                LedgerTransaction.line_order.asc(),
-                LedgerTransaction.id.asc(),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    uploads = (
-        db.execute(
-            select(StatementUpload)
-            .where(StatementUpload.customer_id == customer.id)
-            .order_by(StatementUpload.created_at.asc(), StatementUpload.id.asc())
-        )
-        .scalars()
-        .all()
-    )
-
+    """Run deterministic FIFO, stats, and scoring from preloaded DB records."""
     first_upload = uploads[0] if uploads else None
     latest_upload = uploads[-1] if uploads else None
     opening_balance = (
@@ -178,6 +155,88 @@ def build_customer_analytics(
         synthetic_statement, fifo, stats, credit_limit=credit_limit
     )
     return synthetic_statement, fifo, stats, score
+
+
+def build_customer_analytics(
+    db: Session,
+    customer: Customer,
+    as_of_date: Optional[date] = None,
+) -> tuple[ParsedStatement, FifoAnalysis, StatementStatistics, ScoreResult]:
+    """Reconstruct customer ledger from DB and run deterministic FIFO + scoring."""
+    rows = (
+        db.execute(
+            select(LedgerTransaction)
+            .where(LedgerTransaction.customer_id == customer.id)
+            .order_by(
+                LedgerTransaction.tx_date.asc(),
+                LedgerTransaction.line_order.asc(),
+                LedgerTransaction.id.asc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    uploads = (
+        db.execute(
+            select(StatementUpload)
+            .where(StatementUpload.customer_id == customer.id)
+            .order_by(StatementUpload.created_at.asc(), StatementUpload.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+    return compute_customer_analytics_from_records(
+        customer, list(rows), list(uploads), as_of_date=as_of_date
+    )
+
+
+def build_batch_customer_analytics(
+    db: Session,
+    customers: list[Customer],
+    as_of_date: Optional[date] = None,
+) -> dict[int, tuple[ParsedStatement, FifoAnalysis, StatementStatistics, ScoreResult]]:
+    """Preload all transactions and uploads in 2 queries to avoid N+1 round-trips."""
+    if not customers:
+        return {}
+    customer_ids = [c.id for c in customers]
+    all_rows = (
+        db.execute(
+            select(LedgerTransaction)
+            .where(LedgerTransaction.customer_id.in_(customer_ids))
+            .order_by(
+                LedgerTransaction.tx_date.asc(),
+                LedgerTransaction.line_order.asc(),
+                LedgerTransaction.id.asc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    all_uploads = (
+        db.execute(
+            select(StatementUpload)
+            .where(StatementUpload.customer_id.in_(customer_ids))
+            .order_by(StatementUpload.created_at.asc(), StatementUpload.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    rows_by_cid: dict[int, list[LedgerTransaction]] = defaultdict(list)
+    for r in all_rows:
+        rows_by_cid[r.customer_id].append(r)
+
+    uploads_by_cid: dict[int, list[StatementUpload]] = defaultdict(list)
+    for u in all_uploads:
+        uploads_by_cid[u.customer_id].append(u)
+
+    return {
+        c.id: compute_customer_analytics_from_records(
+            c, rows_by_cid[c.id], uploads_by_cid[c.id], as_of_date=as_of_date
+        )
+        for c in customers
+    }
 
 
 def save_score_snapshot(

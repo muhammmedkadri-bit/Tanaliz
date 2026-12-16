@@ -118,7 +118,7 @@ export const api = {
     request<void>(`/api/customers/${id}`, { method: 'DELETE' }),
   deleteUpload: (uploadId: number) =>
     request<void>(`/api/statements/uploads/${uploadId}`, { method: 'DELETE' }),
-  uploadStatements: (files: File[], customerId?: number) => {
+  uploadStatements: (files: File[], customerId?: number, signal?: AbortSignal) => {
     const formData = new FormData()
     for (const file of files) {
       formData.append('files', file)
@@ -129,6 +129,7 @@ export const api = {
     return request<UploadResponse>('/api/statements/upload', {
       method: 'POST',
       body: formData,
+      signal,
     })
   },
   downloadCustomerExcel: async (id: number, customerName: string) => {

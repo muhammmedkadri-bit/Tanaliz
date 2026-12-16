@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
-import { AlertTriangle, CheckCircle2, FileUp, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, FileUp, Loader2, X } from 'lucide-react'
 import { api } from '../api'
-import type { UploadResponse } from '../types'
+import type { UploadResponse, UploadResultItem } from '../types'
 import { formatMoney } from '../utils/format'
+
+const MAX_UPLOAD_FILES = 300
+const BATCH_SIZE = 4
 
 interface UploadDialogProps {
   open: boolean
@@ -21,12 +24,18 @@ export function UploadDialog({
 }: UploadDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
   const titleId = useId()
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [processedCount, setProcessedCount] = useState(0)
+  const [totalCount, setTotalCount] = useState(0)
+  const [activeBatchNames, setActiveBatchNames] = useState<string[]>([])
+  const [liveResults, setLiveResults] = useState<UploadResultItem[]>([])
   const [response, setResponse] = useState<UploadResponse | null>(null)
+  const [resultFilter, setResultFilter] = useState<'all' | 'ok' | 'error'>('all')
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -35,9 +44,15 @@ export function UploadDialog({
     if (open && !dialog.open) {
       setSelectedFiles([])
       setResponse(null)
+      setLiveResults([])
+      setProcessedCount(0)
+      setTotalCount(0)
+      setActiveBatchNames([])
+      setResultFilter('all')
       setError(null)
       dialog.showModal()
     } else if (!open && dialog.open) {
+      abortRef.current?.abort()
       dialog.close()
     }
   }, [open])
@@ -51,12 +66,26 @@ export function UploadDialog({
       setError('Lütfen sadece Paraşüt PDF ekstre dosyaları seçin.')
       return
     }
-    setError(null)
+
     setSelectedFiles((prev) => {
       const names = new Set(prev.map((p) => `${p.name}:${p.size}`))
       const merged = [...prev]
+      let truncated = false
       for (const f of pdfs) {
-        if (!names.has(`${f.name}:${f.size}`)) merged.push(f)
+        if (merged.length >= MAX_UPLOAD_FILES) {
+          truncated = true
+          break
+        }
+        if (!names.has(`${f.name}:${f.size}`)) {
+          merged.push(f)
+        }
+      }
+      if (truncated) {
+        setError(
+          `Tek seferde en fazla ${MAX_UPLOAD_FILES} PDF seçebilirsiniz. İlk ${MAX_UPLOAD_FILES} dosya eklendi.`
+        )
+      } else {
+        setError(null)
       }
       return merged
     })
@@ -65,30 +94,100 @@ export function UploadDialog({
   function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault()
     setDragging(false)
+    if (uploading) return
     addFiles(e.dataTransfer.files)
   }
 
+  function handleAbort() {
+    abortRef.current?.abort()
+  }
+
   async function handleUpload() {
-    if (selectedFiles.length === 0) return
+    if (selectedFiles.length === 0 || uploading) return
+    const controller = new AbortController()
+    abortRef.current = controller
+
     setUploading(true)
     setError(null)
+    setResponse(null)
+    setLiveResults([])
+    setResultFilter('all')
+    setProcessedCount(0)
+    setTotalCount(selectedFiles.length)
+
+    const accumulated: UploadResultItem[] = []
+    let anySuccess = false
+
     try {
-      const res = await api.uploadStatements(selectedFiles, fixedCustomerId)
-      setResponse(res)
-      if (res.success_count > 0) {
+      for (let i = 0; i < selectedFiles.length; i += BATCH_SIZE) {
+        if (controller.signal.aborted) break
+        const chunk = selectedFiles.slice(i, i + BATCH_SIZE)
+        setActiveBatchNames(chunk.map((f) => f.name))
+
+        try {
+          const batchRes = await api.uploadStatements(
+            chunk,
+            fixedCustomerId,
+            controller.signal
+          )
+          accumulated.push(...batchRes.results)
+          if (batchRes.success_count > 0) anySuccess = true
+        } catch (err) {
+          if (controller.signal.aborted) break
+          const msg =
+            err instanceof Error ? err.message : 'Sunucu yanıt vermedi.'
+          for (const f of chunk) {
+            accumulated.push({
+              filename: f.name,
+              status: 'error',
+              error: msg,
+            })
+          }
+        }
+
+        setLiveResults([...accumulated])
+        setProcessedCount(Math.min(selectedFiles.length, i + chunk.length))
+      }
+
+      const successCount = accumulated.filter((r) => r.status === 'ok').length
+      const finalRes: UploadResponse = {
+        total_files: accumulated.length,
+        success_count: successCount,
+        error_count: accumulated.length - successCount,
+        results: accumulated,
+      }
+      setResponse(finalRes)
+      if (finalRes.error_count > 0 && finalRes.success_count === 0) {
+        setResultFilter('error')
+      }
+      if (anySuccess) {
         onUploaded()
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Yükleme başarısız.')
     } finally {
+      abortRef.current = null
+      setActiveBatchNames([])
       setUploading(false)
     }
   }
+
+  const progressPct =
+    totalCount > 0 ? Math.round((processedCount / totalCount) * 100) : 0
+  const liveOkCount = liveResults.filter((r) => r.status === 'ok').length
+  const liveErrCount = liveResults.length - liveOkCount
+
+  const visibleResults = response
+    ? response.results.filter((r) =>
+        resultFilter === 'all' ? true : r.status === resultFilter
+      )
+    : []
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
+      onCancel={(e) => {
+        if (uploading) e.preventDefault()
+      }}
       onClose={onClose}
       className="w-full max-w-2xl rounded-2xl bg-white p-0 shadow-xl border border-neutral-200 text-neutral-900"
     >
@@ -100,61 +199,69 @@ export function UploadDialog({
           <p className="text-xs text-neutral-500 mt-0.5">
             {fixedCustomerName
               ? `Hedef cari: ${fixedCustomerName} (mükerrer satırlar otomatik atlanır)`
-              : 'Müşteri VKN/ünvana göre otomatik eşleştirilir ve satır-satır bakiye mutabakatı yapılır.'}
+              : `Tek seferde ${MAX_UPLOAD_FILES} PDF'e kadar yükleyin; paketler halinde güvenle analiz edilir.`}
           </p>
         </div>
         <button
           type="button"
+          disabled={uploading}
           onClick={() => dialogRef.current?.close()}
           aria-label="Pencereyi kapat"
-          className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
+          className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-40 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-        <div
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragging(true)
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
-            dragging
-              ? 'border-[#e60000] bg-red-50/50'
-              : 'border-neutral-300 bg-neutral-50 hover:border-neutral-400'
-          }`}
-        >
-          <FileUp className="w-8 h-8 text-[#e60000] mx-auto mb-2" />
-          <p className="text-sm font-medium text-neutral-800">
-            Paraşüt PDF ekstrelerini buraya sürükleyin veya seçin
-          </p>
-          <p className="text-xs text-neutral-500 mt-1">
-            Tek seferde birden fazla müşteri ekstresi yükleyebilirsiniz.
-          </p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            multiple
-            className="visually-hidden"
-            onChange={(e) => addFiles(e.target.files)}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+        {!uploading && !response && (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
+              dragging
+                ? 'border-[#e60000] bg-red-50/50'
+                : 'border-neutral-300 bg-neutral-50 hover:border-neutral-400'
+            }`}
           >
-            Dosya Seç
-          </button>
-        </div>
+            <FileUp className="w-8 h-8 text-[#e60000] mx-auto mb-2" />
+            <p className="text-sm font-medium text-neutral-800">
+              Paraşüt PDF ekstrelerini buraya sürükleyin veya seçin
+            </p>
+            <p className="text-xs text-neutral-500 mt-1">
+              Tek seferde en fazla <strong>{MAX_UPLOAD_FILES}</strong> müşteri PDF&apos;i ekleyebilirsiniz.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              multiple
+              className="visually-hidden"
+              onChange={(e) => {
+                addFiles(e.target.files)
+                e.target.value = ''
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 shadow-2xs cursor-pointer"
+            >
+              Dosya Seç
+            </button>
+          </div>
+        )}
 
-        {selectedFiles.length > 0 && (
+        {!uploading && !response && selectedFiles.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-neutral-600 uppercase">
-              <span>Seçilen Dosyalar ({selectedFiles.length})</span>
+              <span className="tabular-nums">
+                Seçilen Dosyalar ({selectedFiles.length} / {MAX_UPLOAD_FILES})
+              </span>
               <button
                 type="button"
                 onClick={() => setSelectedFiles([])}
@@ -163,14 +270,14 @@ export function UploadDialog({
                 Temizle
               </button>
             </div>
-            <ul className="divide-y divide-neutral-200 border border-neutral-200 rounded-xl bg-white">
+            <ul className="divide-y divide-neutral-200 border border-neutral-200 rounded-xl bg-white max-h-56 overflow-y-auto">
               {selectedFiles.map((f, idx) => (
                 <li
                   key={`${f.name}-${idx}`}
-                  className="flex items-center justify-between px-3.5 py-2 text-sm"
+                  className="flex items-center justify-between px-3.5 py-2 text-xs"
                 >
                   <span className="truncate font-medium text-neutral-800">{f.name}</span>
-                  <span className="text-xs text-neutral-500 shrink-0 ml-3 tabular-nums">
+                  <span className="text-neutral-500 shrink-0 ml-3 tabular-nums">
                     {(f.size / 1024).toFixed(1)} KB
                   </span>
                 </li>
@@ -183,85 +290,217 @@ export function UploadDialog({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-[#e60000]"
+            className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-medium text-[#e60000]"
           >
             {error}
           </div>
         )}
 
-        {response && (
-          <div role="status" aria-live="polite" className="space-y-2.5">
-            <p className="text-sm font-semibold text-neutral-800">
-              Sonuç: {response.success_count} başarılı, {response.error_count} hatalı
-            </p>
-            {response.results.map((item, idx) => (
-              <div
-                key={`${item.filename}-${idx}`}
-                className={`rounded-xl border p-3.5 text-sm ${
-                  item.status === 'ok'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                    : 'bg-red-50 border-red-200 text-red-950'
-                }`}
-              >
-                <div className="flex items-start gap-2.5">
-                  {item.status === 'ok' ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertTriangle className="w-5 h-5 text-[#e60000] shrink-0 mt-0.5" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold truncate">{item.filename}</p>
-                    {item.status === 'ok' ? (
-                      <div className="mt-1 text-xs space-y-0.5 text-emerald-900">
-                        <p>
-                          Müşteri: <strong>{item.customer_name}</strong>{' '}
-                          {item.is_new_customer ? '(Yeni Cari)' : '(Mevcut Cari Güncellendi)'}
-                        </p>
-                        <p>
-                          Mutabakat: <strong>Doğrulandı</strong> | Eklenen:{' '}
-                          <strong>{item.new_tx_added}</strong>, Mükerrer Atlanan:{' '}
-                          <strong>{item.duplicate_tx_skipped}</strong>
-                        </p>
-                        <p>
-                          Puan: <strong>{item.score_out_of_10?.toFixed(2)} / 10</strong> (Sınıf{' '}
-                          {item.risk_grade}) | Net Bakiye:{' '}
-                          <strong>{formatMoney(item.net_balance)}</strong>
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="mt-1 text-xs text-red-900">
-                        <p>{item.error}</p>
-                        {item.details?.row_mismatches?.slice(0, 3).map((m, i) => (
-                          <p key={i} className="mt-0.5 font-mono">
-                            • {m}
-                          </p>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+        {/* Active Processing Loader */}
+        {uploading && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl border border-[#e60000]/30 bg-red-50/30 p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#fff5f5] border border-[#e60000]/30 flex items-center justify-center shrink-0">
+                  <Loader2 className="w-5 h-5 text-[#e60000] animate-spin" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-neutral-900">
+                    Analiz ediliyor...
+                  </p>
+                  <p className="text-xs text-neutral-500 tabular-nums">
+                    {processedCount} / {totalCount} PDF işlendi (%{progressPct})
+                  </p>
                 </div>
               </div>
-            ))}
+
+              <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-emerald-700">
+                  {liveOkCount} Başarılı
+                </span>
+                {liveErrCount > 0 && (
+                  <span className="rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[#e60000]">
+                    {liveErrCount} Hatalı
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="h-2.5 w-full rounded-full bg-neutral-200 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#e60000] transition-all duration-300"
+                style={{ width: `${Math.max(4, progressPct)}%` }}
+              />
+            </div>
+
+            {activeBatchNames.length > 0 && (
+              <p className="text-[11px] text-neutral-500 truncate">
+                Şu an işlenen: <span className="font-medium text-neutral-700">{activeBatchNames.join(', ')}</span>
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Animated Completion Banner + Results */}
+        {response && (
+          <div role="status" aria-live="polite" className="space-y-4">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 animate-check-pop shadow-sm">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-6 h-6"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 13l4 4L19 7" className="animate-check-stroke" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-emerald-950">
+                    Analiz tamamlandı
+                  </h2>
+                  <p className="text-xs text-emerald-800 mt-0.5 tabular-nums">
+                    Toplam {response.total_files} PDF işlendi:{' '}
+                    <strong>{response.success_count} başarılı</strong>,{' '}
+                    <strong>{response.error_count} hatalı</strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setResultFilter('all')}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    resultFilter === 'all'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Tümü ({response.results.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResultFilter('ok')}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    resultFilter === 'ok'
+                      ? 'bg-emerald-600 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Başarılı ({response.success_count})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResultFilter('error')}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    resultFilter === 'error'
+                      ? 'bg-[#e60000] text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Hatalı ({response.error_count})
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {visibleResults.map((item, idx) => (
+                <div
+                  key={`${item.filename}-${idx}`}
+                  className={`rounded-xl border p-3 text-xs ${
+                    item.status === 'ok'
+                      ? 'bg-white border-emerald-200 text-neutral-900'
+                      : 'bg-red-50/70 border-red-200 text-red-950'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    {item.status === 'ok' ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 text-[#e60000] shrink-0 mt-0.5" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold truncate">{item.filename}</p>
+                      {item.status === 'ok' ? (
+                        <p className="mt-0.5 text-neutral-600 tabular-nums">
+                          <strong>{item.customer_name}</strong>{' '}
+                          {item.is_new_customer ? '(Yeni)' : '(Güncellendi)'} • +{item.new_tx_added}{' '}
+                          satır • Puan:{' '}
+                          <strong>{item.score_out_of_10?.toFixed(2)}/10</strong> ({item.risk_grade}) •
+                          Bakiye: <strong>{formatMoney(item.net_balance)}</strong>
+                        </p>
+                      ) : (
+                        <div className="mt-0.5 text-red-900">
+                          <p>{item.error}</p>
+                          {item.details?.row_mismatches?.slice(0, 2).map((m, i) => (
+                            <p key={i} className="mt-0.5 font-mono text-[11px]">
+                              • {m}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
       <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-2xl">
-        <button
-          type="button"
-          onClick={() => dialogRef.current?.close()}
-          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
-        >
-          Kapat
-        </button>
-        <button
-          type="button"
-          disabled={selectedFiles.length === 0 || uploading}
-          onClick={handleUpload}
-          className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] disabled:opacity-50 px-5 py-2 text-sm font-semibold text-white cursor-pointer"
-        >
-          {uploading ? 'Analiz Ediliyor...' : 'Yükle ve Analiz Et'}
-        </button>
+        {uploading ? (
+          <button
+            type="button"
+            onClick={handleAbort}
+            className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-[#e60000] hover:bg-red-50 cursor-pointer"
+          >
+            Durdur
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              className="rounded-lg border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 shadow-2xs cursor-pointer"
+            >
+              Kapat
+            </button>
+            {response ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFiles([])
+                  setResponse(null)
+                  setLiveResults([])
+                  setError(null)
+                }}
+                className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-5 py-2 text-xs font-semibold text-white shadow-xs cursor-pointer"
+              >
+                Yeni PDF&apos;ler Yükle
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={selectedFiles.length === 0}
+                onClick={() => void handleUpload()}
+                className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] disabled:opacity-50 px-5 py-2 text-xs font-semibold text-white shadow-xs cursor-pointer"
+              >
+                Yükle ve Analiz Et ({selectedFiles.length})
+              </button>
+            )}
+          </>
+        )}
       </div>
     </dialog>
   )

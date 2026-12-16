@@ -89,9 +89,46 @@ dialog.nav-drawer:modal {
   animation: page-progress 0.9s ease-in-out infinite;
 }
 
+@keyframes check-pop {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes check-stroke {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-check-pop {
+  animation: check-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-check-stroke {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: check-stroke 0.4s 0.15s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-page-progress {
+  .animate-page-progress,
+  .animate-check-pop,
+  .animate-check-stroke {
     animation: none;
+    stroke-dashoffset: 0;
   }
 }
 

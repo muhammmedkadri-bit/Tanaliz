@@ -349,6 +349,13 @@ def parse_parasut_pdf_bytes(pdf_bytes: bytes) -> ParsedStatement:
     except Exception as exc:
         raise StatementParseError(f"PDF dosyası açılamadı: {exc}") from exc
 
+    try:
+        return _parse_open_pdf_doc(doc, source_hash)
+    finally:
+        doc.close()
+
+
+def _parse_open_pdf_doc(doc: pymupdf.Document, source_hash: str) -> ParsedStatement:
     if len(doc) == 0:
         raise StatementParseError("PDF dosyası boş (0 sayfa).")
 

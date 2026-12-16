@@ -20,6 +20,7 @@ from app.db.models import (
     User,
 )
 from app.services.analysis_service import (
+    build_batch_customer_analytics,
     build_customer_analytics,
     normalize_name,
     save_score_snapshot,
@@ -45,8 +46,13 @@ class BulkActionRequest(BaseModel):
     action: Literal["archive", "unarchive", "delete"]
 
 
-def _customer_summary_dict(db: Session, customer: Customer) -> dict:
-    statement, fifo, stats, score = build_customer_analytics(db, customer)
+def _format_summary_dict(
+    customer: Customer,
+    statement,
+    fifo,
+    stats,
+    score,
+) -> dict:
     return {
         "id": customer.id,
         "name": customer.name,
@@ -84,6 +90,19 @@ def _customer_summary_dict(db: Session, customer: Customer) -> dict:
         "period_end": statement.period_end.isoformat() if statement.period_end else None,
         "updated_at": customer.updated_at.isoformat() if customer.updated_at else None,
     }
+
+
+def _customer_summary_dict(db: Session, customer: Customer) -> dict:
+    statement, fifo, stats, score = build_customer_analytics(db, customer)
+    return _format_summary_dict(customer, statement, fifo, stats, score)
+
+
+def _batch_summary_dicts(db: Session, customers: list[Customer]) -> list[dict]:
+    analytics_map = build_batch_customer_analytics(db, customers)
+    return [
+        _format_summary_dict(c, *analytics_map[c.id])
+        for c in customers
+    ]
 
 
 def _compute_city_averages(summaries: list[dict]) -> list[dict]:
@@ -124,7 +143,7 @@ def dashboard_summary(
     active_customers = [c for c in all_customers if not c.is_archived]
     archived_count = len(all_customers) - len(active_customers)
 
-    summaries = [_customer_summary_dict(db, c) for c in active_customers]
+    summaries = _batch_summary_dicts(db, active_customers)
 
     total_open = sum(s["open_debt_amount"] for s in summaries)
     total_sales = sum(s["satis_faturasi_tutari"] for s in summaries)
@@ -196,8 +215,8 @@ def list_customers(
     stmt = select(Customer).order_by(Customer.name.asc())
     if not include_archived:
         stmt = stmt.where(Customer.is_archived == False)  # noqa: E712
-    customers = db.execute(stmt).scalars().all()
-    return [_customer_summary_dict(db, c) for c in customers]
+    customers = list(db.execute(stmt).scalars().all())
+    return _batch_summary_dicts(db, customers)
 
 
 @router.post("/customers/bulk-action")
@@ -261,7 +280,7 @@ def get_customer_detail(
             .all()
         )
         if peers:
-            peer_summaries = [_customer_summary_dict(db, p) for p in peers]
+            peer_summaries = _batch_summary_dicts(db, list(peers))
             city_benchmark = {
                 "city": customer.city,
                 "customer_count": len(peer_summaries),
