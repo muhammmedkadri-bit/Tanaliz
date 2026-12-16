@@ -83,6 +83,14 @@ def _format_summary_dict(
         "son_odeme_tarihi": stats.son_odeme_tarihi.isoformat() if stats.son_odeme_tarihi else None,
         "son_tahsilattan_gecen_gun": stats.son_tahsilattan_gecen_gun,
         "son_odemeden_gecen_gun": stats.son_odemeden_gecen_gun,
+        "ortalama_borc_bakiyesi": float(stats.ortalama_borc_bakiyesi),
+        "tepe_borc_bakiyesi": float(stats.tepe_borc_bakiyesi),
+        "ortalama_odeme_sikligi_gun": (
+            float(stats.ortalama_odeme_sikligi_gun)
+            if stats.ortalama_odeme_sikligi_gun is not None
+            else None
+        ),
+        "odeme_gun_sayisi": stats.odeme_gun_sayisi,
         "score_out_of_10": float(score.score_out_of_10),
         "risk_grade": score.risk_grade,
         "data_confidence": score.data_confidence,

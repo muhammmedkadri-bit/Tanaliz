@@ -123,10 +123,24 @@ dialog.nav-drawer:modal {
   animation: check-stroke 0.4s 0.15s ease-out forwards;
 }
 
+@keyframes overdue-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.animate-overdue-blink {
+  animation: overdue-blink 1.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-page-progress,
   .animate-check-pop,
-  .animate-check-stroke {
+  .animate-check-stroke,
+  .animate-overdue-blink {
     animation: none;
     stroke-dashoffset: 0;
   }

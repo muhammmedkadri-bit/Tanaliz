@@ -963,6 +963,10 @@ export function App() {
                     const theme = scoreCardTheme(c.risk_grade)
                     const isSelected = selectedIds.includes(c.id)
                     const showCheckbox = isSelected || selectedIds.length > 0
+                    const isOverdue40 =
+                      c.net_balance > 0 &&
+                      c.son_odemeden_gecen_gun !== null &&
+                      c.son_odemeden_gecen_gun > 40
                     return (
                       <article
                         key={c.id}
@@ -1077,11 +1081,25 @@ export function App() {
                               <span className="text-[10px] font-bold uppercase text-neutral-900 block">
                                 Geçen Gün
                               </span>
-                              <span className="font-bold text-neutral-900 mt-0.5 block">
-                                {c.son_odemeden_gecen_gun !== null
-                                  ? `${c.son_odemeden_gecen_gun} gün`
-                                  : '-'}
-                              </span>
+                              <div className="mt-0.5 inline-flex items-center gap-1">
+                                <span
+                                  className={
+                                    isOverdue40
+                                      ? 'font-extrabold text-[#e60000] animate-overdue-blink'
+                                      : 'font-bold text-neutral-900'
+                                  }
+                                >
+                                  {c.son_odemeden_gecen_gun !== null
+                                    ? `${c.son_odemeden_gecen_gun} gün`
+                                    : '-'}
+                                </span>
+                                {isOverdue40 && (
+                                  <AlertTriangle
+                                    className="w-3.5 h-3.5 text-yellow-500 fill-yellow-300 shrink-0"
+                                    aria-label="Son ödemeden 40 günden fazla süre geçti"
+                                  />
+                                )}
+                              </div>
                             </div>
                           </div>
                         </div>

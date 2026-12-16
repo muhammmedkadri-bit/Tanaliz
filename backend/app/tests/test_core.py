@@ -293,3 +293,72 @@ def test_closing_negative_balance_advance_credit():
     assert score.credit_limit_status == "NORMAL"
     assert score.credit_limit_utilization_pct == Decimal("0.00")
     assert score.score_out_of_10 >= Decimal("9.00")
+
+
+def test_time_weighted_avg_debt_and_payment_frequency():
+    txs = [
+        ParsedTransaction(
+            line_index=1,
+            page_number=1,
+            tx_date=date(2026, 1, 1),
+            title="Satış Faturası",
+            raw_description="Satış Faturası",
+            category=TransactionCategory.SATIS_FATURASI,
+            debit=Decimal("50000.00"),
+            credit=Decimal("0.00"),
+            running_balance=Decimal("50000.00"),
+        ),
+        ParsedTransaction(
+            line_index=2,
+            page_number=1,
+            tx_date=date(2026, 1, 16),
+            title="Müşteriden Tahsilat",
+            raw_description="Müşteriden Tahsilat",
+            category=TransactionCategory.TAHSILAT,
+            debit=Decimal("0.00"),
+            credit=Decimal("20000.00"),
+            running_balance=Decimal("30000.00"),
+        ),
+        ParsedTransaction(
+            line_index=3,
+            page_number=1,
+            tx_date=date(2026, 1, 16),
+            title="İkinci Aynı Gün Tahsilat",
+            raw_description="İkinci Aynı Gün Tahsilat",
+            category=TransactionCategory.TAHSILAT,
+            debit=Decimal("0.00"),
+            credit=Decimal("10000.00"),
+            running_balance=Decimal("20000.00"),
+        ),
+        ParsedTransaction(
+            line_index=4,
+            page_number=1,
+            tx_date=date(2026, 1, 31),
+            title="Müşteriden Tahsilat",
+            raw_description="Müşteriden Tahsilat",
+            category=TransactionCategory.TAHSILAT,
+            debit=Decimal("0.00"),
+            credit=Decimal("20000.00"),
+            running_balance=Decimal("0.00"),
+        ),
+    ]
+    st = ParsedStatement(
+        customer_name="Düzenli Ödeyen",
+        page_count=1,
+        source_hash="freq",
+        transactions=txs,
+        reconciliation=ReconciliationReport(
+            passed=True,
+            computed_total_debit=Decimal("50000.00"),
+            computed_total_credit=Decimal("50000.00"),
+            computed_closing_balance=Decimal("0.00"),
+        ),
+    )
+    stats = compute_statement_statistics(st, as_of_date=date(2026, 1, 31))
+    # Two same-day collections on Jan 16 collapse to 1 distinct payment day;
+    # Jan 16 -> Jan 31 = 15 days across 2 distinct payment dates
+    assert stats.odeme_gun_sayisi == 2
+    assert stats.ortalama_odeme_sikligi_gun == Decimal("15.00")
+    assert stats.tepe_borc_bakiyesi == Decimal("50000.00")
+    # Jan 1..Jan 15 (15 days * 50000 = 750000) + Jan 16..Jan 30 (15 days * 20000 = 300000) + Jan 31 (1 day * 0) = 1050000 / 31
+    assert stats.ortalama_borc_bakiyesi == Decimal("33870.97")

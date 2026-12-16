@@ -281,12 +281,28 @@ def compute_statement_statistics(
     last_sale_date: Optional[date] = None
     last_collection_date: Optional[date] = None
     last_payment_date: Optional[date] = None
+    payment_dates: set[date] = set()
 
-    for tx in statement.transactions:
+    ordered_txs = sorted(statement.transactions, key=lambda t: (t.tx_date, t.line_index))
+    opening_balance = statement.reconciliation.opening_balance
+    running_bal = opening_balance
+    tepe_borc = max(ZERO, opening_balance)
+    end_of_day_balances: dict[date, Decimal] = {}
+    if opening_balance != ZERO and statement.period_start is not None:
+        if not ordered_txs or statement.period_start < ordered_txs[0].tx_date:
+            end_of_day_balances[statement.period_start] = opening_balance
+
+    for tx in ordered_txs:
         active_months.add((tx.tx_date.year, tx.tx_date.month))
+        running_bal += tx.debit - tx.credit
+        if running_bal > tepe_borc:
+            tepe_borc = running_bal
+        end_of_day_balances[tx.tx_date] = running_bal
+
         if last_tx_date is None or tx.tx_date > last_tx_date:
             last_tx_date = tx.tx_date
         if tx.credit > ZERO:
+            payment_dates.add(tx.tx_date)
             if last_payment_date is None or tx.tx_date > last_payment_date:
                 last_payment_date = tx.tx_date
 
@@ -364,6 +380,37 @@ def compute_statement_statistics(
         else None
     )
 
+    if end_of_day_balances:
+        sorted_bal_dates = sorted(end_of_day_balances.keys())
+        weighted_bal_sum = ZERO
+        total_span_days = 0
+        for idx, d in enumerate(sorted_bal_dates):
+            pos_bal = max(ZERO, end_of_day_balances[d])
+            if idx + 1 < len(sorted_bal_dates):
+                seg_days = max(0, (sorted_bal_dates[idx + 1] - d).days)
+            else:
+                end_ref = max(as_of_date, d)
+                seg_days = max(1, (end_ref - d).days + 1)
+            weighted_bal_sum += pos_bal * Decimal(seg_days)
+            total_span_days += seg_days
+        ortalama_borc = (
+            _q2(weighted_bal_sum / Decimal(total_span_days))
+            if total_span_days > 0
+            else ZERO
+        )
+    else:
+        ortalama_borc = ZERO
+
+    sorted_payment_dates = sorted(payment_dates)
+    odeme_gun_sayisi = len(sorted_payment_dates)
+    if odeme_gun_sayisi >= 2:
+        payment_span_days = (sorted_payment_dates[-1] - sorted_payment_dates[0]).days
+        ortalama_odeme_sikligi: Optional[Decimal] = _q2(
+            Decimal(payment_span_days) / Decimal(odeme_gun_sayisi - 1)
+        )
+    else:
+        ortalama_odeme_sikligi = None
+
     return StatementStatistics(
         satis_faturasi_tutari=satis_tutari,
         satis_faturasi_adedi=satis_adedi,
@@ -387,4 +434,8 @@ def compute_statement_statistics(
         son_odeme_tarihi=last_payment_date,
         son_tahsilattan_gecen_gun=son_tahsilat_gun,
         son_odemeden_gecen_gun=son_odeme_gun,
+        ortalama_borc_bakiyesi=ortalama_borc,
+        tepe_borc_bakiyesi=tepe_borc,
+        ortalama_odeme_sikligi_gun=ortalama_odeme_sikligi,
+        odeme_gun_sayisi=odeme_gun_sayisi,
     )

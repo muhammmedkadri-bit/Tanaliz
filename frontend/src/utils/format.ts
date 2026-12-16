@@ -66,6 +66,45 @@ export function gradeTextColor(grade: string): string {
   }
 }
 
+export function gradeDetailTheme(grade: string): {
+  outerBorder: string
+  scoreBox: string
+  scoreText: string
+} {
+  switch (grade) {
+    case 'A':
+      return {
+        outerBorder: 'border-emerald-600',
+        scoreBox: 'bg-emerald-50/75 border-2 border-emerald-500',
+        scoreText: 'text-emerald-600',
+      }
+    case 'B':
+      return {
+        outerBorder: 'border-teal-600',
+        scoreBox: 'bg-teal-50/75 border-2 border-teal-500',
+        scoreText: 'text-teal-600',
+      }
+    case 'C':
+      return {
+        outerBorder: 'border-amber-500',
+        scoreBox: 'bg-amber-50/75 border-2 border-amber-500',
+        scoreText: 'text-amber-600',
+      }
+    case 'D':
+      return {
+        outerBorder: 'border-orange-500',
+        scoreBox: 'bg-orange-50/75 border-2 border-orange-500',
+        scoreText: 'text-orange-600',
+      }
+    default:
+      return {
+        outerBorder: 'border-[#e60000]',
+        scoreBox: 'bg-[#fff5f5]/80 border-2 border-[#e60000]',
+        scoreText: 'text-[#e60000]',
+      }
+  }
+}
+
 export function scoreCardTheme(grade: string): {
   card: string
   topBar: string

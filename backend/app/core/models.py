@@ -148,6 +148,10 @@ class StatementStatistics(BaseModel):
     son_odeme_tarihi: Optional[date] = None
     son_tahsilattan_gecen_gun: Optional[int] = None
     son_odemeden_gecen_gun: Optional[int] = None
+    ortalama_borc_bakiyesi: Decimal = Decimal("0.00")
+    tepe_borc_bakiyesi: Decimal = Decimal("0.00")
+    ortalama_odeme_sikligi_gun: Optional[Decimal] = None
+    odeme_gun_sayisi: int = 0
 
 
 class ScoreComponent(BaseModel):

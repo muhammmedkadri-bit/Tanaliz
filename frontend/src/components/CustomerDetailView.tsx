@@ -28,6 +28,7 @@ import {
   formatDateTr,
   formatMoney,
   formatPct,
+  gradeDetailTheme,
   gradeTextColor,
 } from '../utils/format'
 
@@ -211,6 +212,11 @@ export function CustomerDetailView({
     transactions,
   } = detail
   const cur = customer.currency
+  const detailTheme = gradeDetailTheme(score.risk_grade)
+  const isOverdue40 =
+    fifo.net_balance > 0 &&
+    statistics.son_odemeden_gecen_gun !== null &&
+    statistics.son_odemeden_gecen_gun > 40
 
   const filteredTxs = [...transactions]
     .filter((t) => {
@@ -244,8 +250,10 @@ export function CustomerDetailView({
         )}
       </div>
 
-      {/* Red-bordered Customer Header Card with inner metric containers */}
-      <section className="bg-white rounded-2xl border-2 border-[#e60000] p-5 space-y-4 shadow-xs">
+      {/* Grade-colored Customer Header Card with inner metric containers */}
+      <section
+        className={`bg-white rounded-2xl border-2 ${detailTheme.outerBorder} p-5 space-y-4 shadow-xs`}
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
@@ -356,16 +364,18 @@ export function CustomerDetailView({
           </div>
         </div>
 
-        {/* Small inner containers inside the Customer Header */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-neutral-100">
-          {/* 1. 10 Üzerinden Puan (Right side: big grade letter only, colored by grade) */}
-          <div className="rounded-xl bg-[#fff5f5]/70 border border-[#e60000]/20 px-4 py-3 flex items-center justify-between gap-2">
+        {/* Small inner containers inside the Customer Header (3x2 grid) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-3 border-t border-neutral-100">
+          {/* 1. 10 Üzerinden Puan (Border & accents colored by risk grade) */}
+          <div
+            className={`rounded-xl ${detailTheme.scoreBox} px-4 py-3 flex items-center justify-between gap-2`}
+          >
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
                 10 Üzerinden Puan
               </span>
               <div className="mt-1 flex items-baseline gap-1 tabular-nums">
-                <span className="text-3xl font-black text-[#e60000]">
+                <span className={`text-3xl font-black ${detailTheme.scoreText}`}>
                   {Number(score.score_out_of_10).toFixed(2)}
                 </span>
                 <span className="text-sm font-bold text-neutral-400">/ 10</span>
@@ -380,27 +390,7 @@ export function CustomerDetailView({
             </span>
           </div>
 
-          {/* 2. Güncel Net Bakiye + son ödemeden geçen gün */}
-          <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-              Güncel Net Bakiye
-            </span>
-            <p
-              className={`mt-1 text-xl font-extrabold tabular-nums ${
-                fifo.net_balance < 0 ? 'text-emerald-700' : 'text-neutral-900'
-              }`}
-            >
-              {formatMoney(fifo.net_balance, cur)}
-            </p>
-            <p className="text-[11px] text-neutral-600 tabular-nums">
-              {statistics.son_odemeden_gecen_gun !== null
-                ? `Son ödemeden geçen: ${statistics.son_odemeden_gecen_gun} gün`
-                : 'Ödeme kaydı yok'}
-              {fifo.net_balance < 0 ? ' • Avans' : ''}
-            </p>
-          </div>
-
-          {/* 3. Borç Eritme Hızı */}
+          {/* 2. Borç Eritme Hızı (FIFO) */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
               Borç Eritme Hızı (FIFO)
@@ -414,7 +404,68 @@ export function CustomerDetailView({
             </p>
           </div>
 
-          {/* 4. Toplam Ciro & Toplam Ödenen */}
+          {/* 3. Ortalama Bakiye Eritme Sıklığı (Next to Borç Eritme Hızı) */}
+          <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+              Ortalama Eritme Sıklığı
+            </span>
+            <p className="mt-1 text-xl font-extrabold text-neutral-900 tabular-nums">
+              {statistics.ortalama_odeme_sikligi_gun !== null
+                ? `${Number(statistics.ortalama_odeme_sikligi_gun).toFixed(1)} günde bir`
+                : statistics.odeme_gun_sayisi === 1
+                  ? 'Tek ödeme'
+                  : 'Ödeme kaydı yok'}
+            </p>
+            <p className="text-[11px] text-neutral-600 tabular-nums">
+              {statistics.odeme_gun_sayisi > 0
+                ? `${statistics.odeme_gun_sayisi} farklı ödeme günü`
+                : 'Henüz bakiye azaltan işlem yok'}
+              {fifo.weighted_avg_closure_days !== null
+                ? ` • Kapanan ort: ${fifo.weighted_avg_closure_days.toFixed(1)}g`
+                : ''}
+            </p>
+          </div>
+
+          {/* 4. Güncel Net Bakiye + son ödemeden geçen gün */}
+          <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+              Güncel Net Bakiye
+            </span>
+            <p
+              className={`mt-1 text-xl font-extrabold tabular-nums ${
+                fifo.net_balance < 0 ? 'text-emerald-700' : 'text-neutral-900'
+              }`}
+            >
+              {formatMoney(fifo.net_balance, cur)}
+            </p>
+            <p className="text-[11px] text-neutral-600 tabular-nums inline-flex items-center gap-1 flex-wrap">
+              {statistics.son_odemeden_gecen_gun !== null ? (
+                <>
+                  <span>Son ödemeden geçen:</span>
+                  <span
+                    className={
+                      isOverdue40
+                        ? 'font-extrabold text-[#e60000] animate-overdue-blink'
+                        : 'font-semibold text-neutral-800'
+                    }
+                  >
+                    {statistics.son_odemeden_gecen_gun} gün
+                  </span>
+                  {isOverdue40 && (
+                    <AlertTriangle
+                      className="w-3.5 h-3.5 text-yellow-500 fill-yellow-300 shrink-0"
+                      aria-label="Son ödemeden 40 günden fazla süre geçti"
+                    />
+                  )}
+                </>
+              ) : (
+                'Ödeme kaydı yok'
+              )}
+              {fifo.net_balance < 0 ? ' • Avans' : ''}
+            </p>
+          </div>
+
+          {/* 5. Toplam Ciro & Toplam Ödenen */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center tabular-nums">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
               Toplam Ciro & Toplam Ödenen
@@ -424,6 +475,19 @@ export function CustomerDetailView({
             </p>
             <p className="text-xs font-semibold text-emerald-700 mt-0.5">
               Toplam Ödenen: {formatMoney(statistics.toplam_odenen, cur)}
+            </p>
+          </div>
+
+          {/* 6. Borç Ortalaması (Next to Toplam Ciro & Toplam Ödenen) */}
+          <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center tabular-nums">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+              Borç Ortalaması (Günlük)
+            </span>
+            <p className="mt-1 text-xl font-extrabold text-neutral-900">
+              {formatMoney(statistics.ortalama_borc_bakiyesi, cur)}
+            </p>
+            <p className="text-[11px] text-neutral-600 mt-0.5">
+              Dönem içi tepe borç: <strong>{formatMoney(statistics.tepe_borc_bakiyesi, cur)}</strong>
             </p>
           </div>
         </div>

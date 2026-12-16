@@ -34,6 +34,10 @@ export interface CustomerSummary {
   son_odeme_tarihi: string | null
   son_tahsilattan_gecen_gun: number | null
   son_odemeden_gecen_gun: number | null
+  ortalama_borc_bakiyesi?: number
+  tepe_borc_bakiyesi?: number
+  ortalama_odeme_sikligi_gun?: number | null
+  odeme_gun_sayisi?: number
   score_out_of_10: number
   risk_grade: 'A' | 'B' | 'C' | 'D' | 'E'
   data_confidence: 'YETERSIZ' | 'ORTA' | 'YUKSEK'
@@ -141,6 +145,10 @@ export interface CustomerDetail {
     son_odeme_tarihi: string | null
     son_tahsilattan_gecen_gun: number | null
     son_odemeden_gecen_gun: number | null
+    ortalama_borc_bakiyesi: string
+    tepe_borc_bakiyesi: string
+    ortalama_odeme_sikligi_gun: string | null
+    odeme_gun_sayisi: number
   }
   fifo: {
     as_of_date: string
