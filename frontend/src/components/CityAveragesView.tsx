@@ -1,0 +1,130 @@
+import { ArrowRight, MapPin } from 'lucide-react'
+import type { CityAverage } from '../types'
+import { formatMoney } from '../utils/format'
+import { CityLandmarkWatermark, getCityLandmarkName } from './CityLandmarkWatermark'
+
+interface CityAveragesViewProps {
+  cityAverages: CityAverage[]
+  onSelectCity: (city: string) => void
+}
+
+export function CityAveragesView({
+  cityAverages,
+  onSelectCity,
+}: CityAveragesViewProps) {
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+            Şehir Ortalamaları ({cityAverages.length})
+          </h1>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            Aktif müşteri carilerinin illere göre ortalama puan, borç eritme hızı ve alacak dağılımı
+          </p>
+        </div>
+      </div>
+
+      {cityAverages.length === 0 ? (
+        <div className="bg-white rounded-xl border border-dashed border-neutral-300 p-12 text-center space-y-2">
+          <MapPin className="w-8 h-8 text-[#e60000] mx-auto" />
+          <h2 className="text-sm font-bold text-neutral-900">Henüz şehir verisi yok</h2>
+          <p className="text-xs text-neutral-500">
+            Müşteri kartına girip şehir seçtiğinizde şehir ortalamaları burada otomatik oluşur.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {cityAverages.map((ca) => {
+            const landmarkTitle = getCityLandmarkName(ca.city)
+            const scoreColor =
+              ca.avg_score_out_of_10 >= 8.5
+                ? 'text-emerald-600'
+                : ca.avg_score_out_of_10 >= 7.0
+                  ? 'text-teal-600'
+                  : ca.avg_score_out_of_10 >= 5.0
+                    ? 'text-amber-600'
+                    : 'text-[#e60000]'
+
+            return (
+              <button
+                key={ca.city}
+                type="button"
+                onClick={() =>
+                  onSelectCity(ca.city === 'Belirtilmemiş' ? 'NONE' : ca.city)
+                }
+                className="group relative overflow-hidden bg-white rounded-xl border border-neutral-200 hover:border-[#e60000] p-6 text-left shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-5 cursor-pointer"
+              >
+                {/* Right-side blurred modern city landmark watermark */}
+                <CityLandmarkWatermark
+                  city={ca.city}
+                  className="absolute -right-4 top-1/2 -translate-y-1/2 w-44 h-36 text-[#e60000]/[0.09] blur-[0.8px] group-hover:text-[#e60000]/[0.15] transition-colors"
+                />
+
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#e60000] mb-1">
+                      <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{landmarkTitle}</span>
+                    </div>
+                    <h2 className="text-lg font-extrabold text-neutral-900 tracking-tight">
+                      {ca.city}
+                    </h2>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 block">
+                      Ortalama Not
+                    </span>
+                    <span className={`text-2xl font-black tabular-nums ${scoreColor}`}>
+                      {ca.avg_score_out_of_10.toFixed(2)}
+                    </span>
+                    <span className="text-xs font-semibold text-neutral-400"> / 10</span>
+                  </div>
+                </div>
+
+                <div className="relative z-10 grid grid-cols-3 gap-3 pt-4 border-t border-neutral-100 text-xs tabular-nums">
+                  <div>
+                    <span className="text-[10px] font-semibold uppercase text-neutral-500 block">
+                      Cari Sayısı
+                    </span>
+                    <span className="font-bold text-neutral-900 text-sm mt-0.5 block">
+                      {ca.customer_count}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] font-semibold uppercase text-neutral-500 block">
+                      Ort. Eritme
+                    </span>
+                    <span className="font-bold text-neutral-900 text-sm mt-0.5 block">
+                      {ca.avg_blended_debt_days.toFixed(1)} gün
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] font-semibold uppercase text-neutral-500 block">
+                      Açık Alacak
+                    </span>
+                    <span className="font-bold text-neutral-900 text-sm mt-0.5 block truncate">
+                      {formatMoney(ca.total_open_receivable)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="relative z-10 flex items-center justify-between pt-2 border-t border-neutral-100 text-xs">
+                  <span className="text-neutral-500 tabular-nums">
+                    Ciro: <strong className="text-neutral-800">{formatMoney(ca.total_sales)}</strong>
+                  </span>
+                  <span className="font-semibold text-[#e60000] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                    Carileri Gör <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

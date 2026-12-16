@@ -51,6 +51,21 @@ export function gradeBadgeClass(grade: string): string {
   }
 }
 
+export function gradeTextColor(grade: string): string {
+  switch (grade) {
+    case 'A':
+      return 'text-emerald-600'
+    case 'B':
+      return 'text-teal-600'
+    case 'C':
+      return 'text-amber-600'
+    case 'D':
+      return 'text-orange-600'
+    default:
+      return 'text-[#e60000]'
+  }
+}
+
 export function scoreCardTheme(grade: string): {
   card: string
   topBar: string

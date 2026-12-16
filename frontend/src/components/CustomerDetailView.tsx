@@ -3,17 +3,22 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
+  ArrowDownLeft,
   ArrowLeft,
-  CheckCircle2,
+  ArrowUpRight,
+  Calendar,
   ChevronDown,
   ChevronUp,
   Download,
+  FileText,
   FileUp,
   Hash,
   MapPin,
   Search,
   ShieldCheck,
+  Tag,
   Trash2,
+  Wallet,
 } from 'lucide-react'
 import { api } from '../api'
 import type { CustomerDetail, UserRole } from '../types'
@@ -23,8 +28,7 @@ import {
   formatDateTr,
   formatMoney,
   formatPct,
-  gradeBadgeClass,
-  limitStatusBadge,
+  gradeTextColor,
 } from '../utils/format'
 
 interface CustomerDetailViewProps {
@@ -199,7 +203,6 @@ export function CustomerDetailView({
   const {
     customer,
     city_benchmark,
-    reconciliation,
     statistics,
     fifo,
     score,
@@ -208,7 +211,6 @@ export function CustomerDetailView({
     transactions,
   } = detail
   const cur = customer.currency
-  const limitBadge = limitStatusBadge(score.credit_limit_status)
 
   const filteredTxs = [...transactions]
     .filter((t) => {
@@ -246,27 +248,32 @@ export function CustomerDetailView({
       <section className="bg-white rounded-2xl border-2 border-[#e60000] p-5 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-xl font-extrabold tracking-tight text-[#e60000]">
                 {customer.name}
               </h1>
-              <span
-                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${gradeBadgeClass(
-                  score.risk_grade
-                )}`}
-              >
-                Sınıf {score.risk_grade}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${limitBadge.className}`}
-              >
-                {limitBadge.label}
-              </span>
-              {reconciliation.passed && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-                  <CheckCircle2 className="w-3 h-3" /> Mutabakat OK
-                </span>
-              )}
+
+              {/* City dropdown placed directly to the right of customer name */}
+              <div className="inline-flex items-center">
+                <label htmlFor="customer-city-select" className="visually-hidden">
+                  Müşteri Şehri
+                </label>
+                <select
+                  id="customer-city-select"
+                  aria-label="Müşteri şehri"
+                  disabled={!canEdit || savingCity}
+                  value={customer.city ?? ''}
+                  onChange={(e) => void handleCityChange(e.target.value)}
+                  className="rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs cursor-pointer disabled:bg-neutral-100"
+                >
+                  <option value="">Şehir Seç</option>
+                  {TURKISH_PROVINCES.map((prov) => (
+                    <option key={prov} value={prov}>
+                      {prov}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Vertical modern icon-labeled info stack: VKN, Adres, Veri Güveni */}
@@ -303,32 +310,10 @@ export function CustomerDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* City dropdown matching Excel button style, placed directly left of Excel */}
-            <div className="inline-flex items-center">
-              <label htmlFor="customer-city-select" className="visually-hidden">
-                Müşteri Şehri
-              </label>
-              <select
-                id="customer-city-select"
-                aria-label="Müşteri şehri"
-                disabled={!canEdit || savingCity}
-                value={customer.city ?? ''}
-                onChange={(e) => void handleCityChange(e.target.value)}
-                className="rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-700 cursor-pointer disabled:bg-neutral-100"
-              >
-                <option value="">Şehir Seç</option>
-                {TURKISH_PROVINCES.map((prov) => (
-                  <option key={prov} value={prov}>
-                    {prov}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             <button
               type="button"
               onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Excel
             </button>
@@ -373,20 +358,29 @@ export function CustomerDetailView({
 
         {/* Small inner containers inside the Customer Header */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-neutral-100">
-          {/* 1. 10 Üzerinden Puan (Detaysız sadece puan) */}
-          <div className="rounded-xl bg-[#fff5f5]/70 border border-[#e60000]/20 px-4 py-3 flex flex-col justify-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-              10 Üzerinden Puan
-            </span>
-            <div className="mt-1 flex items-baseline gap-1 tabular-nums">
-              <span className="text-3xl font-black text-[#e60000]">
-                {Number(score.score_out_of_10).toFixed(2)}
+          {/* 1. 10 Üzerinden Puan (Right side: big grade letter only, colored by grade) */}
+          <div className="rounded-xl bg-[#fff5f5]/70 border border-[#e60000]/20 px-4 py-3 flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                10 Üzerinden Puan
               </span>
-              <span className="text-sm font-bold text-neutral-400">/ 10</span>
+              <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+                <span className="text-3xl font-black text-[#e60000]">
+                  {Number(score.score_out_of_10).toFixed(2)}
+                </span>
+                <span className="text-sm font-bold text-neutral-400">/ 10</span>
+              </div>
             </div>
+            <span
+              className={`text-4xl font-black tracking-tight select-none ${gradeTextColor(
+                score.risk_grade
+              )}`}
+            >
+              {score.risk_grade}
+            </span>
           </div>
 
-          {/* 2. Güncel Net Bakiye */}
+          {/* 2. Güncel Net Bakiye + son ödemeden geçen gün */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
               Güncel Net Bakiye
@@ -398,11 +392,12 @@ export function CustomerDetailView({
             >
               {formatMoney(fifo.net_balance, cur)}
             </p>
-            {fifo.net_balance < 0 && (
-              <p className="text-[11px] text-emerald-700 font-medium">
-                Müşteri alacaklı (avans)
-              </p>
-            )}
+            <p className="text-[11px] text-neutral-600 tabular-nums">
+              {statistics.son_odemeden_gecen_gun !== null
+                ? `Son ödemeden geçen: ${statistics.son_odemeden_gecen_gun} gün`
+                : 'Ödeme kaydı yok'}
+              {fifo.net_balance < 0 ? ' • Avans' : ''}
+            </p>
           </div>
 
           {/* 3. Borç Eritme Hızı */}
@@ -623,8 +618,8 @@ export function CustomerDetailView({
         </section>
       </div>
 
-      {/* Collapsible Ledger Transactions Accordion */}
-      <section className="bg-white rounded-xl border border-neutral-200 overflow-hidden">
+      {/* Collapsible Ledger Transactions Accordion (Red Border + Red Header Icons) */}
+      <section className="bg-white rounded-xl border-2 border-[#e60000] overflow-hidden shadow-xs">
         <button
           type="button"
           aria-expanded={ledgerOpen}
@@ -696,15 +691,45 @@ export function CustomerDetailView({
             >
               <table className="text-xs text-left">
                 <caption className="visually-hidden">Cari hesap tüm hareketler</caption>
-                <thead className="bg-neutral-50 text-neutral-500 uppercase border-b border-neutral-200">
+                <thead className="bg-neutral-50 text-neutral-700 uppercase border-b border-neutral-200">
                   <tr>
                     <th scope="col" className="px-4 py-2.5 font-semibold">#</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">Tarih</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">Tür</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">Açıklama</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold text-right">Borç</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold text-right">Alacak</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold text-right">Bakiye</th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#e60000]" aria-hidden="true" />
+                        Tarih
+                      </span>
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Tag className="w-3.5 h-3.5 text-[#e60000]" aria-hidden="true" />
+                        Tür
+                      </span>
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-[#e60000]" aria-hidden="true" />
+                        Açıklama
+                      </span>
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        <ArrowUpRight className="w-3.5 h-3.5 text-[#e60000]" aria-hidden="true" />
+                        Borç
+                      </span>
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        <ArrowDownLeft className="w-3.5 h-3.5 text-[#e60000]" aria-hidden="true" />
+                        Alacak
+                      </span>
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        <Wallet className="w-3.5 h-3.5 text-[#e60000]" aria-hidden="true" />
+                        Bakiye
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200">

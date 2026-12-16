@@ -41,6 +41,7 @@ def test_parse_and_reconcile_mert_oto():
     assert stats.toplam_odenen == Decimal("7150.00")
     assert stats.son_satis_tarihi == date(2025, 11, 6)
     assert stats.son_odeme_tarihi == date(2024, 9, 30)
+    assert stats.son_odemeden_gecen_gun == 807
     assert fifo.open_debt_amount == Decimal("4700.00")
     assert len(fifo.open_lots) == 2
 

@@ -33,6 +33,7 @@ export interface CustomerSummary {
   son_satis_tarihi: string | null
   son_odeme_tarihi: string | null
   son_tahsilattan_gecen_gun: number | null
+  son_odemeden_gecen_gun: number | null
   score_out_of_10: number
   risk_grade: 'A' | 'B' | 'C' | 'D' | 'E'
   data_confidence: 'YETERSIZ' | 'ORTA' | 'YUKSEK'
@@ -48,6 +49,7 @@ export interface CityAverage {
   avg_blended_debt_days: number
   total_open_receivable: number
   total_sales: number
+  total_paid?: number
 }
 
 export interface DashboardSummary {
@@ -138,6 +140,7 @@ export interface CustomerDetail {
     son_tahsilat_tarihi: string | null
     son_odeme_tarihi: string | null
     son_tahsilattan_gecen_gun: number | null
+    son_odemeden_gecen_gun: number | null
   }
   fifo: {
     as_of_date: string

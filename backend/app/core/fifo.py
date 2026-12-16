@@ -358,6 +358,11 @@ def compute_statement_statistics(
         if last_collection_date is not None
         else None
     )
+    son_odeme_gun = (
+        max(0, (as_of_date - last_payment_date).days)
+        if last_payment_date is not None
+        else None
+    )
 
     return StatementStatistics(
         satis_faturasi_tutari=satis_tutari,
@@ -381,4 +386,5 @@ def compute_statement_statistics(
         son_tahsilat_tarihi=last_collection_date,
         son_odeme_tarihi=last_payment_date,
         son_tahsilattan_gecen_gun=son_tahsilat_gun,
+        son_odemeden_gecen_gun=son_odeme_gun,
     )

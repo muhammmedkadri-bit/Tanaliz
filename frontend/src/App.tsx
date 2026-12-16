@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { api, getStoredToken, setStoredToken } from './api'
 import { AuthView } from './components/AuthView'
+import { CityAveragesView } from './components/CityAveragesView'
 import { CustomerDetailView } from './components/CustomerDetailView'
 import { UploadDialog } from './components/UploadDialog'
 import { UsersView } from './components/UsersModal'
@@ -33,7 +34,7 @@ import {
   scoreCardTheme,
 } from './utils/format'
 
-type NavSection = 'home' | 'customers' | 'users'
+type NavSection = 'home' | 'customers' | 'cities' | 'users'
 type SortOption =
   | 'score_asc'
   | 'score_desc'
@@ -69,7 +70,6 @@ export function App() {
   const [sortOption, setSortOption] = useState<SortOption>('score_asc')
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [bulkBusy, setBulkBusy] = useState(false)
-  const [showCityStats, setShowCityStats] = useState(false)
 
   const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 
@@ -274,6 +274,7 @@ export function App() {
   const navItems: { id: NavSection; label: string; icon: typeof Home; hidden?: boolean }[] = [
     { id: 'home', label: 'Ana Sayfa', icon: Home },
     { id: 'customers', label: 'Müşteriler', icon: Building2 },
+    { id: 'cities', label: 'Şehir Ortalamaları', icon: MapPin },
     {
       id: 'users',
       label: 'Ekip & Yetkiler',
@@ -490,6 +491,15 @@ export function App() {
             </div>
           ) : activeSection === 'users' && user.role === 'admin' ? (
             <UsersView currentUser={user} />
+          ) : activeSection === 'cities' ? (
+            <CityAveragesView
+              cityAverages={summary?.city_averages ?? []}
+              onSelectCity={(ct) => {
+                setCityFilter(ct)
+                setArchiveView('active')
+                handleNavigate('customers')
+              }}
+            />
           ) : activeSection === 'customers' && selectedCustomerId !== null ? (
             <CustomerDetailView
               customerId={selectedCustomerId}
@@ -792,50 +802,18 @@ export function App() {
               )}
             </div>
           ) : (
-            /* MÜŞTERİLER: 4-Column Modern Red-Borderline Customer Cards Grid (4x500 capable) */
-            <div className="space-y-4">
+            /* MÜŞTERİLER: 4-Column Modern Score-Colored Customer Cards Grid (shadcn/ui style) */
+            <div className="space-y-4 pb-20">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-                      Müşteriler ({filteredCustomers.length})
-                    </h1>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                      Detaylı FIFO analizi, şehir ortalaması ve risk limiti için kart seçin
-                    </p>
-                  </div>
-
-                  {/* Active vs Archived Toggle */}
-                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 text-xs font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setArchiveView('active')
-                        setSelectedIds([])
-                      }}
-                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-                        archiveView === 'active'
-                          ? 'bg-[#e60000] text-white'
-                          : 'text-neutral-600 hover:text-neutral-900'
-                      }`}
-                    >
-                      Aktif ({activeCustomersCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setArchiveView('archived')
-                        setSelectedIds([])
-                      }}
-                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-                        archiveView === 'archived'
-                          ? 'bg-[#e60000] text-white'
-                          : 'text-neutral-600 hover:text-neutral-900'
-                      }`}
-                    >
-                      Arşiv ({archivedCustomersCount})
-                    </button>
-                  </div>
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+                    Müşteriler ({filteredCustomers.length})
+                  </h1>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {archiveView === 'archived'
+                      ? 'Arşivlenmiş müşteri carileri görüntüleniyor'
+                      : 'Detaylı FIFO analizi ve risk limiti için müşteri kartını seçin'}
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -845,17 +823,17 @@ export function App() {
                       <input
                         type="search"
                         aria-label="Müşteri ara"
-                        placeholder="Müşteri, şehir veya VKN..."
+                        placeholder="Müşteri veya şehir ara..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="rounded-lg border border-neutral-300 bg-white pl-9 pr-3 py-2 text-xs w-52"
+                        className="h-9 rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-xs shadow-xs w-52"
                       />
                     </div>
                     <select
                       aria-label="Şehir filtresi"
                       value={cityFilter}
                       onChange={(e) => setCityFilter(e.target.value)}
-                      className="rounded-lg border border-neutral-300 px-2.5 py-2 text-xs bg-white"
+                      className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
                     >
                       <option value="ALL">Tüm Şehirler</option>
                       {availableCities.map((ct) => (
@@ -869,7 +847,7 @@ export function App() {
                       aria-label="Risk sınıfı filtresi"
                       value={gradeFilter}
                       onChange={(e) => setGradeFilter(e.target.value)}
-                      className="rounded-lg border border-neutral-300 px-2.5 py-2 text-xs bg-white"
+                      className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
                     >
                       <option value="ALL">Tüm Sınıflar</option>
                       <option value="A">Sınıf A (8.5–10)</option>
@@ -882,30 +860,16 @@ export function App() {
                       aria-label="Sıralama ölçütü"
                       value={sortOption}
                       onChange={(e) => setSortOption(e.target.value as SortOption)}
-                      className="rounded-lg border border-neutral-300 px-2.5 py-2 text-xs bg-white"
+                      className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
                     >
                       <option value="score_asc">Puan: Düşük → Yüksek</option>
                       <option value="score_desc">Puan: Yüksek → Düşük</option>
                       <option value="balance_desc">Açık Bakiye: En Yüksek</option>
-                      <option value="sales_desc">Satış Cirosu: En Yüksek</option>
+                      <option value="sales_desc">Toplam Ciro: En Yüksek</option>
                       <option value="days_desc">Eritme Hızı: En Yavaş</option>
                       <option value="name_asc">İsim: A → Z</option>
                     </select>
                   </search>
-
-                  {summary && summary.city_averages.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowCityStats((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${
-                        showCityStats
-                          ? 'border-[#e60000] bg-[#fff5f5] text-[#e60000]'
-                          : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50'
-                      }`}
-                    >
-                      <MapPin className="w-3.5 h-3.5" /> Şehir Ortalamaları
-                    </button>
-                  )}
 
                   {canUpload && (
                     <button
@@ -914,58 +878,13 @@ export function App() {
                         setUploadTarget({})
                         setUploadOpen(true)
                       }}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                      className="h-9 inline-flex items-center gap-2 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-4 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
                     >
                       <FileUp className="w-4 h-4" /> PDF Yükle
                     </button>
                   )}
                 </div>
               </div>
-
-              {/* City Averages Strip */}
-              {showCityStats && summary && summary.city_averages.length > 0 && (
-                <section className="bg-white rounded-xl border border-[#e60000]/25 p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
-                      Şehir Bazlı Performans Ortalamaları (Aktif Cariler)
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setShowCityStats(false)}
-                      className="text-xs text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                    >
-                      Kapat
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-                    {summary.city_averages.map((ca) => (
-                      <button
-                        key={ca.city}
-                        type="button"
-                        onClick={() =>
-                          setCityFilter(ca.city === 'Belirtilmemiş' ? 'NONE' : ca.city)
-                        }
-                        className="text-left rounded-lg border border-neutral-200 hover:border-[#e60000] p-3 transition-colors cursor-pointer bg-neutral-50/50"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-neutral-900 truncate">
-                            {ca.city}
-                          </span>
-                          <span className="text-xs font-extrabold text-[#e60000] tabular-nums">
-                            {ca.avg_score_out_of_10.toFixed(2)}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-neutral-500 mt-1 tabular-nums">
-                          {ca.customer_count} cari • {ca.avg_blended_debt_days.toFixed(1)} gün
-                        </p>
-                        <p className="text-[11px] font-semibold text-neutral-700 tabular-nums">
-                          Alacak: {formatMoney(ca.total_open_receivable)}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
 
               {/* Multi-Select & Bulk Action Toolbar (visible only when >= 1 customer selected) */}
               {canUpload && selectedIds.length > 0 && (
@@ -994,7 +913,7 @@ export function App() {
                         type="button"
                         disabled={bulkBusy}
                         onClick={() => void handleBulkAction('archive')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
+                        className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 px-3 font-semibold text-neutral-800 shadow-xs cursor-pointer disabled:opacity-50"
                       >
                         <Archive className="w-3.5 h-3.5" /> Seçilenleri Arşivle
                       </button>
@@ -1003,7 +922,7 @@ export function App() {
                         type="button"
                         disabled={bulkBusy}
                         onClick={() => void handleBulkAction('unarchive')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 font-semibold text-neutral-800 cursor-pointer disabled:opacity-50"
+                        className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 px-3 font-semibold text-neutral-800 shadow-xs cursor-pointer disabled:opacity-50"
                       >
                         <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
                       </button>
@@ -1014,7 +933,7 @@ export function App() {
                         type="button"
                         disabled={bulkBusy}
                         onClick={() => void handleBulkAction('delete')}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3 py-1.5 font-semibold text-white cursor-pointer disabled:opacity-50"
+                        className="h-8 inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3 font-semibold text-white shadow-xs cursor-pointer disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> Seçilenleri Sil
                       </button>
@@ -1032,7 +951,7 @@ export function App() {
               )}
 
               {filteredCustomers.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-dashed border-[#e60000]/30 p-12 text-center text-sm text-neutral-500">
+                <div className="bg-white rounded-xl border border-dashed border-neutral-300 p-12 text-center text-sm text-neutral-500">
                   {archiveView === 'archived'
                     ? 'Arşivlenmiş müşteri bulunmuyor.'
                     : 'Kriterlere uyan müşteri carisi bulunamadı.'}
@@ -1048,7 +967,7 @@ export function App() {
                       <article
                         key={c.id}
                         onClick={() => openCustomerDetail(c.id)}
-                        className={`group relative overflow-hidden rounded-xl border p-5 text-left transition-all hover:shadow-md flex flex-col justify-between gap-4 cursor-pointer ${
+                        className={`group relative overflow-hidden rounded-xl border p-5 text-left shadow-xs transition-all hover:shadow-md flex flex-col justify-between gap-4 cursor-pointer ${
                           theme.card
                         } ${isSelected ? 'ring-2 ring-[#e60000]' : ''}`}
                       >
@@ -1065,7 +984,7 @@ export function App() {
                         />
 
                         {/* Foreground content */}
-                        <div className="relative z-10 space-y-4">
+                        <div className="relative z-10 space-y-3.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-start gap-2 min-w-0">
                               {canUpload && (
@@ -1095,7 +1014,7 @@ export function App() {
                             </div>
 
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-neutral-800">
+                              <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-neutral-800 shadow-2xs">
                                 <MapPin className="w-3 h-3 text-[#e60000]" aria-hidden="true" />
                                 {c.city || 'Belirsiz'}
                               </span>
@@ -1109,7 +1028,8 @@ export function App() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-neutral-200/70 text-xs tabular-nums">
+                          {/* Top 2 Metrics: Güncel Bakiye & Toplam Ciro */}
+                          <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-neutral-200/70 text-xs tabular-nums">
                             <div>
                               <span className="text-[10px] font-bold uppercase text-neutral-900 block">
                                 Güncel Bakiye
@@ -1131,42 +1051,58 @@ export function App() {
                                 {formatMoney(c.satis_faturasi_tutari, c.currency)}
                               </span>
                             </div>
+                          </div>
 
+                          {/* 3-Part Row: Son Alış | Son Ödeme | Geçen Gün */}
+                          <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-neutral-200/70 text-[11px] tabular-nums">
                             <div>
                               <span className="text-[10px] font-bold uppercase text-neutral-900 block">
-                                Son Alış / Son Ödeme
+                                Son Alış
                               </span>
-                              <span className="font-medium text-neutral-800 text-[11px] mt-0.5 block leading-tight">
-                                Alış: {formatDateTr(c.son_satis_tarihi)}
-                              </span>
-                              <span className="font-medium text-neutral-800 text-[11px] block leading-tight">
-                                Ödeme: {formatDateTr(c.son_odeme_tarihi)}
+                              <span className="font-medium text-neutral-800 mt-0.5 block">
+                                {formatDateTr(c.son_satis_tarihi)}
                               </span>
                             </div>
 
                             <div>
                               <span className="text-[10px] font-bold uppercase text-neutral-900 block">
-                                Eritme Hızı
+                                Son Ödeme
                               </span>
-                              <span className="font-semibold text-neutral-900 mt-0.5 inline-flex items-center gap-1">
-                                {c.blended_debt_days.toFixed(1)} gün
-                                {c.oldest_open_age_days > 90 && (
-                                  <AlertTriangle
-                                    className="w-3.5 h-3.5 text-[#e60000]"
-                                    aria-label="90 günden eski açık borç"
-                                  />
-                                )}
+                              <span className="font-medium text-neutral-800 mt-0.5 block">
+                                {formatDateTr(c.son_odeme_tarihi)}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-bold uppercase text-neutral-900 block">
+                                Geçen Gün
+                              </span>
+                              <span className="font-bold text-neutral-900 mt-0.5 block">
+                                {c.son_odemeden_gecen_gun !== null
+                                  ? `${c.son_odemeden_gecen_gun} gün`
+                                  : '-'}
                               </span>
                             </div>
                           </div>
                         </div>
 
-                        <div className="relative z-10 pt-3 border-t border-neutral-200/70 flex items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${lBadge.className}`}
-                          >
-                            {lBadge.label}
-                          </span>
+                        <div className="relative z-10 pt-2.5 border-t border-neutral-200/70 flex items-center justify-between gap-2 text-xs tabular-nums">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-neutral-900 inline-flex items-center gap-1">
+                              Eritme: {c.blended_debt_days.toFixed(1)}g
+                              {c.oldest_open_age_days > 90 && (
+                                <AlertTriangle
+                                  className="w-3.5 h-3.5 text-[#e60000]"
+                                  aria-label="90 günden eski açık borç"
+                                />
+                              )}
+                            </span>
+                            <span
+                              className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${lBadge.className}`}
+                            >
+                              {lBadge.label}
+                            </span>
+                          </div>
                           <span className="text-xs font-semibold text-[#e60000] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
                             Detay <ArrowRight className="w-3.5 h-3.5" />
                           </span>
@@ -1176,6 +1112,61 @@ export function App() {
                   })}
                 </div>
               )}
+
+              {/* Fixed Bottom-Right Active / Archive Switcher (shadcn segmented dock) */}
+              <div
+                role="region"
+                aria-label="Cari görünüm seçici"
+                className="fixed bottom-5 right-6 z-30 inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white/95 backdrop-blur-md p-1 shadow-lg"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArchiveView('active')
+                    setSelectedIds([])
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                    archiveView === 'active'
+                      ? 'bg-[#e60000] text-white shadow-xs'
+                      : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                  }`}
+                >
+                  Aktif
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      archiveView === 'active'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-neutral-100 text-neutral-700'
+                    }`}
+                  >
+                    {activeCustomersCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArchiveView('archived')
+                    setSelectedIds([])
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                    archiveView === 'archived'
+                      ? 'bg-[#e60000] text-white shadow-xs'
+                      : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                  }`}
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  Arşiv
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      archiveView === 'archived'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-neutral-100 text-neutral-700'
+                    }`}
+                  >
+                    {archivedCustomersCount}
+                  </span>
+                </button>
+              </div>
             </div>
           )}
         </main>

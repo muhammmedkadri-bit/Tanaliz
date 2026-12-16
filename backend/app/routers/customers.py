@@ -76,6 +76,7 @@ def _customer_summary_dict(db: Session, customer: Customer) -> dict:
         "son_satis_tarihi": stats.son_satis_tarihi.isoformat() if stats.son_satis_tarihi else None,
         "son_odeme_tarihi": stats.son_odeme_tarihi.isoformat() if stats.son_odeme_tarihi else None,
         "son_tahsilattan_gecen_gun": stats.son_tahsilattan_gecen_gun,
+        "son_odemeden_gecen_gun": stats.son_odemeden_gecen_gun,
         "score_out_of_10": float(score.score_out_of_10),
         "risk_grade": score.risk_grade,
         "data_confidence": score.data_confidence,
@@ -98,6 +99,7 @@ def _compute_city_averages(summaries: list[dict]) -> list[dict]:
         avg_days = round(sum(x["blended_debt_days"] for x in items) / cnt, 1)
         total_open = round(sum(x["open_debt_amount"] for x in items), 2)
         total_sales = round(sum(x["satis_faturasi_tutari"] for x in items), 2)
+        total_paid = round(sum(x["toplam_odenen"] for x in items), 2)
         result.append(
             {
                 "city": city_name,
@@ -106,6 +108,7 @@ def _compute_city_averages(summaries: list[dict]) -> list[dict]:
                 "avg_blended_debt_days": avg_days,
                 "total_open_receivable": total_open,
                 "total_sales": total_sales,
+                "total_paid": total_paid,
             }
         )
     result.sort(key=lambda r: (-r["customer_count"], r["city"]))

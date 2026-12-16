@@ -147,6 +147,7 @@ class StatementStatistics(BaseModel):
     son_tahsilat_tarihi: Optional[date] = None
     son_odeme_tarihi: Optional[date] = None
     son_tahsilattan_gecen_gun: Optional[int] = None
+    son_odemeden_gecen_gun: Optional[int] = None
 
 
 class ScoreComponent(BaseModel):
