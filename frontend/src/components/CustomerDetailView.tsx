@@ -317,71 +317,26 @@ export function CustomerDetailView({
             </div>
           </div>
 
-          <div className="flex flex-col items-end gap-2.5 shrink-0">
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs cursor-pointer"
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+            {/* Compact Single-Line Güncel Net Bakiye placed beside Excel button at exact same height */}
+            <div className="h-9 inline-flex items-center gap-2 rounded-lg bg-neutral-50 border border-neutral-200 px-3 text-xs whitespace-nowrap shadow-2xs tabular-nums">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                Güncel Net Bakiye:
+              </span>
+              <span
+                className={`font-extrabold ${
+                  fifo.net_balance < 0 ? 'text-emerald-700' : 'text-neutral-900'
+                }`}
               >
-                <Download className="w-3.5 h-3.5" /> Excel
-              </button>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                >
-                  <FileUp className="w-3.5 h-3.5" /> Ekstre Yükle
-                </button>
-              )}
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => void handleToggleArchive()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-700 cursor-pointer"
-                >
-                  {customer.is_archived ? (
-                    <>
-                      <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
-                    </>
-                  ) : (
-                    <>
-                      <Archive className="w-3.5 h-3.5" /> Arşivle
-                    </>
-                  )}
-                </button>
-              )}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleDeleteCustomer}
-                  aria-label="Müşteriyi sil"
-                  className="inline-flex items-center rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 p-1.5 text-[#e60000] cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Compact Güncel Net Bakiye box positioned directly under Ekstre Yükle */}
-            <div className="rounded-lg bg-neutral-50 border border-neutral-200 px-3.5 py-2 text-right shadow-2xs">
-              <div className="flex items-center justify-end gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-                  Güncel Net Bakiye
-                </span>
-                <span
-                  className={`text-base font-extrabold tabular-nums ${
-                    fifo.net_balance < 0 ? 'text-emerald-700' : 'text-neutral-900'
-                  }`}
-                >
-                  {formatMoney(fifo.net_balance, cur)}
-                </span>
-              </div>
-              <p className="text-[10px] text-neutral-600 tabular-nums inline-flex items-center justify-end gap-1 mt-0.5">
+                {formatMoney(fifo.net_balance, cur)}
+              </span>
+              <span className="text-neutral-300" aria-hidden="true">
+                •
+              </span>
+              <span className="text-[11px] text-neutral-600 inline-flex items-center gap-1">
                 {statistics.son_odemeden_gecen_gun !== null ? (
                   <>
-                    <span>Son ödemeden:</span>
+                    <span>Son ödemeden geçen:</span>
                     <span
                       className={
                         isOverdue40
@@ -393,7 +348,7 @@ export function CustomerDetailView({
                     </span>
                     {isOverdue40 && (
                       <AlertTriangle
-                        className="w-3 h-3 text-yellow-500 fill-yellow-300 shrink-0"
+                        className="w-3.5 h-3.5 text-yellow-500 fill-yellow-300 shrink-0"
                         aria-label="Son ödemeden 40 günden fazla süre geçti"
                       />
                     )}
@@ -402,13 +357,57 @@ export function CustomerDetailView({
                   'Ödeme kaydı yok'
                 )}
                 {fifo.net_balance < 0 ? ' • Avans' : ''}
-              </p>
+              </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
+              className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 shadow-xs cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Excel
+            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
+                className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                <FileUp className="w-3.5 h-3.5" /> Ekstre Yükle
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => void handleToggleArchive()}
+                className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 cursor-pointer"
+              >
+                {customer.is_archived ? (
+                  <>
+                    <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
+                  </>
+                ) : (
+                  <>
+                    <Archive className="w-3.5 h-3.5" /> Arşivle
+                  </>
+                )}
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleDeleteCustomer}
+                aria-label="Müşteriyi sil"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 text-[#e60000] cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Small inner containers inside the Customer Header (5 cards row on desktop) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 pt-3 border-t border-neutral-100">
+        {/* Small inner containers inside the Customer Header (4 cards row) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-neutral-100">
           {/* 1. 10 Üzerinden Puan (Border & accents colored by risk grade) */}
           <div
             className={`rounded-xl ${detailTheme.scoreBox} px-4 py-3 flex items-center justify-between gap-2`}
@@ -433,24 +432,10 @@ export function CustomerDetailView({
             </span>
           </div>
 
-          {/* 2. Borç Eritme Hızı (FIFO) */}
+          {/* 2. Ortalama Ödeme Günü */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-              Borç Eritme Hızı (FIFO)
-            </span>
-            <p className="mt-1 text-xl font-extrabold text-neutral-900 tabular-nums">
-              {fifo.blended_debt_days.toFixed(1)} gün
-            </p>
-            <p className="text-[11px] text-neutral-600 tabular-nums">
-              Son Satış: <strong>{formatDateTr(statistics.son_satis_tarihi)}</strong> • Son Tahsilat:{' '}
-              <strong>{formatDateTr(statistics.son_tahsilat_tarihi)}</strong>
-            </p>
-          </div>
-
-          {/* 3. Ortalama Bakiye Eritme Sıklığı */}
-          <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-              Ortalama Eritme Sıklığı
+              Ortalama Ödeme Günü
             </span>
             <p className="mt-1 text-xl font-extrabold text-neutral-900 tabular-nums">
               {statistics.ortalama_odeme_sikligi_gun !== null
@@ -459,30 +444,27 @@ export function CustomerDetailView({
                   ? 'Tek ödeme'
                   : 'Ödeme kaydı yok'}
             </p>
-            <p className="text-[11px] text-neutral-600 tabular-nums">
+            <p className="text-[11px] text-neutral-600 tabular-nums mt-0.5">
               {statistics.odeme_gun_sayisi > 0
                 ? `${statistics.odeme_gun_sayisi} farklı ödeme günü`
                 : 'Henüz bakiye azaltan işlem yok'}
-              {fifo.weighted_avg_closure_days !== null
-                ? ` • Kapanan: ${fifo.weighted_avg_closure_days.toFixed(1)}g`
-                : ''}
             </p>
           </div>
 
-          {/* 4. Toplam Ciro & Toplam Ödenen */}
+          {/* 3. Tüm Zamanlar Cirosu & Tüm Zamanlar Ödeme Toplamı */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center tabular-nums">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-              Toplam Ciro & Toplam Ödenen
+              Tüm Zamanlar Ciro & Ödeme
             </span>
-            <p className="mt-1 text-sm font-bold text-neutral-900">
-              Toplam Ciro: {formatMoney(statistics.satis_faturasi_tutari, cur)}
+            <p className="mt-1 text-xs sm:text-sm font-bold text-neutral-900">
+              Tüm Zamanlar Cirosu: {formatMoney(statistics.satis_faturasi_tutari, cur)}
             </p>
-            <p className="text-xs font-semibold text-emerald-700 mt-0.5">
-              Toplam Ödenen: {formatMoney(statistics.toplam_odenen, cur)}
+            <p className="text-xs font-semibold text-emerald-700 mt-1">
+              Tüm Zamanlar Ödeme Toplamı: {formatMoney(statistics.toplam_odenen, cur)}
             </p>
           </div>
 
-          {/* 5. Borç Ortalaması (Tüm Zamanlar) */}
+          {/* 4. Borç Ortalaması (Tüm Zamanlar) */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center tabular-nums">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
               Borç Ortalaması (Tüm Zamanlar)
