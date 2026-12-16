@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpDown,
+  Award,
+  BarChart3,
   Building2,
   FileUp,
   Home,
@@ -10,6 +12,8 @@ import {
   Menu,
   Search,
   ShieldCheck,
+  Users,
+  Wallet,
   X,
 } from 'lucide-react'
 import { api, getStoredToken, setStoredToken } from './api'
@@ -19,7 +23,6 @@ import { UploadDialog } from './components/UploadDialog'
 import { UsersView } from './components/UsersModal'
 import type { CustomerSummary, DashboardSummary, User } from './types'
 import {
-  formatDateTr,
   formatMoney,
   formatPct,
   gradeBadgeClass,
@@ -347,7 +350,7 @@ export function App() {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Minimal Enterprise Top Bar */}
-        <header className="h-16 bg-white border-b border-neutral-200 px-4 sm:px-8 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <header className="h-16 bg-white border-b border-neutral-200 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -383,7 +386,7 @@ export function App() {
           </div>
         </header>
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6">
+        <main className="flex-1 w-full px-4 sm:px-6 py-5">
           {activeSection === 'users' && user.role === 'admin' ? (
             <UsersView currentUser={user} />
           ) : activeSection === 'customers' && selectedCustomerId !== null ? (
@@ -399,90 +402,30 @@ export function App() {
               onCustomerChanged={() => setRefreshCounter((c) => c + 1)}
             />
           ) : activeSection === 'home' ? (
-            /* ANA SAYFA: Executive Overview */
-            <div className="space-y-6">
+            /* ANA SAYFA: 4 Minimalist Enterprise Containers */
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="text-xl font-bold tracking-tight text-neutral-900">
                     Genel Bakış
                   </h1>
                   <p className="text-xs text-neutral-500 mt-0.5">
-                    Şirket cari portföyünüzün anlık risk, tahsilat ve borç eritme özeti
+                    Portföy özeti: müşteri sayısı, toplam alacak, ortalama puan ve risk dağılımı
                   </p>
                 </div>
                 {customers.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => handleNavigate('customers')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3.5 py-2 text-xs font-semibold text-neutral-700 cursor-pointer"
+                    onClick={() => {
+                      setGradeFilter('ALL')
+                      handleNavigate('customers')
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:border-[#e60000] hover:text-[#e60000] px-3.5 py-2 text-xs font-semibold text-neutral-700 transition-colors cursor-pointer"
                   >
-                    Tüm Müşterileri Gör <ArrowRight className="w-3.5 h-3.5" />
+                    Müşterilere Git <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
-
-              {summary && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <div className="bg-white rounded-xl border border-neutral-200 p-5 relative overflow-hidden">
-                    <div className="absolute inset-x-0 top-0 h-1 bg-[#e60000]" />
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                      Kayıtlı Müşteri Carisi
-                    </span>
-                    <p className="mt-2 text-3xl font-extrabold text-neutral-900 tabular-nums">
-                      {summary.total_customers}
-                    </p>
-                    <p className="mt-1.5 text-xs text-neutral-500 tabular-nums">
-                      A:{summary.grade_distribution.A} • B:{summary.grade_distribution.B} • C:
-                      {summary.grade_distribution.C} • D:{summary.grade_distribution.D} • E:
-                      {summary.grade_distribution.E}
-                    </p>
-                  </div>
-
-                  <div className="bg-white rounded-xl border border-neutral-200 p-5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                      Toplam Açık Alacak
-                    </span>
-                    <p className="mt-2 text-2xl font-bold text-neutral-900 tabular-nums">
-                      {formatMoney(summary.total_open_receivable)}
-                    </p>
-                    <p className="mt-1.5 text-xs text-neutral-500 tabular-nums">
-                      Satış Cirosu: {formatMoney(summary.total_sales)}
-                    </p>
-                  </div>
-
-                  <div className="bg-white rounded-xl border border-neutral-200 p-5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                      Ortalama Portföy Notu
-                    </span>
-                    <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
-                      <span className="text-3xl font-extrabold text-neutral-900">
-                        {summary.avg_score_out_of_10.toFixed(2)}
-                      </span>
-                      <span className="text-sm font-semibold text-neutral-400">/ 10</span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-neutral-500 tabular-nums">
-                      Toplam Tahsilat: {formatMoney(summary.total_collections)}
-                    </p>
-                  </div>
-
-                  <div className="bg-white rounded-xl border border-neutral-200 p-5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                      Risk Limiti Alarmları
-                    </span>
-                    <div className="mt-2 flex items-center gap-3 tabular-nums">
-                      <span className="text-2xl font-bold text-[#e60000]">
-                        {summary.limit_exceeded_count} Aşım
-                      </span>
-                      <span className="text-sm font-semibold text-amber-700">
-                        {summary.limit_warning_count} Uyarı
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-neutral-500">
-                      Tanımlı kredi limitlerine göre
-                    </p>
-                  </div>
-                </div>
-              )}
 
               {!dataLoading && customers.length === 0 ? (
                 <div className="bg-white rounded-xl border border-dashed border-neutral-300 p-12 text-center space-y-3">
@@ -511,132 +454,178 @@ export function App() {
                 </div>
               ) : (
                 summary && (
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Risk Watchlist */}
-                    <div className="lg:col-span-2 bg-white rounded-xl border border-neutral-200 p-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900">
-                          Öncelikli Risk İzleme Listesi
-                        </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* Container 1: Toplam Müşteri Sayısı */}
+                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between relative overflow-hidden">
+                      <div className="absolute inset-x-0 top-0 h-1 bg-[#e60000]" />
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                            Toplam Müşteri Sayısı
+                          </span>
+                          <p className="mt-3 text-4xl font-extrabold text-neutral-900 tabular-nums">
+                            {summary.total_customers}
+                          </p>
+                        </div>
+                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
+                          <Users className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                      </div>
+                      <div className="mt-6 pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-3 tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#e60000]">
+                            <span className="w-2 h-2 rounded-full bg-[#e60000]" />
+                            {summary.limit_exceeded_count} Limit Aşımı
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
+                            <span className="w-2 h-2 rounded-full bg-amber-500" />
+                            {summary.limit_warning_count} Sınırda
+                          </span>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => handleNavigate('customers')}
-                          className="text-xs font-semibold text-[#e60000] hover:underline cursor-pointer"
+                          onClick={() => {
+                            setGradeFilter('ALL')
+                            handleNavigate('customers')
+                          }}
+                          className="font-semibold text-[#e60000] hover:underline cursor-pointer"
                         >
-                          Tümünü Gör
+                          Listeyi Aç →
                         </button>
                       </div>
-                      <div className="divide-y divide-neutral-100">
-                        {summary.risk_watchlist.map((c) => {
-                          const lBadge = limitStatusBadge(c.credit_limit_status)
+                    </section>
+
+                    {/* Container 2: Toplam Alacak */}
+                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                            Toplam Açık Alacak
+                          </span>
+                          <p className="mt-3 text-3xl sm:text-4xl font-extrabold text-neutral-900 tabular-nums">
+                            {formatMoney(summary.total_open_receivable)}
+                          </p>
+                        </div>
+                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
+                          <Wallet className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                      </div>
+                      <div className="mt-6 pt-4 border-t border-neutral-100 grid grid-cols-2 gap-4 text-xs tabular-nums">
+                        <div>
+                          <span className="text-neutral-500 block">Toplam Satış Cirosu</span>
+                          <span className="font-bold text-neutral-900 text-sm mt-0.5 block">
+                            {formatMoney(summary.total_sales)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-neutral-500 block">Toplam Tahsilat</span>
+                          <span className="font-bold text-emerald-700 text-sm mt-0.5 block">
+                            {formatMoney(summary.total_collections)}
+                          </span>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Container 3: Ortalama Portföy Notu */}
+                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                            Ortalama Portföy Notu
+                          </span>
+                          <div className="mt-3 flex items-baseline gap-2 tabular-nums">
+                            <span className="text-4xl font-extrabold text-neutral-900">
+                              {summary.avg_score_out_of_10.toFixed(2)}
+                            </span>
+                            <span className="text-base font-semibold text-neutral-400">/ 10</span>
+                          </div>
+                        </div>
+                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
+                          <Award className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                      </div>
+                      <div className="mt-6 pt-4 border-t border-neutral-100 space-y-2">
+                        <div className="h-2.5 w-full rounded-full bg-neutral-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#e60000] transition-all"
+                            style={{
+                              width: `${Math.min(100, summary.avg_score_out_of_10 * 10)}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs text-neutral-500">
+                          <span>Genel Portföy Sağlığı</span>
+                          <span className="font-semibold text-neutral-800">
+                            {summary.avg_score_out_of_10 >= 8.5
+                              ? 'Çok İyi (Sınıf A)'
+                              : summary.avg_score_out_of_10 >= 7.0
+                                ? 'İyi (Sınıf B)'
+                                : summary.avg_score_out_of_10 >= 5.0
+                                  ? 'Orta / Takip (Sınıf C)'
+                                  : 'Yüksek Risk'}
+                          </span>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Container 4: Risk Sınıfı Dağılımı */}
+                    <section className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col justify-between">
+                      <div className="flex items-start justify-between gap-4 mb-4">
+                        <div>
+                          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                            Risk Sınıfı Dağılımı
+                          </span>
+                          <p className="text-xs text-neutral-400 mt-0.5">
+                            Filtrelemek için bir risk sınıfına tıklayın
+                          </p>
+                        </div>
+                        <div className="w-11 h-11 rounded-xl bg-[#fff5f5] border border-red-100 text-[#e60000] flex items-center justify-center shrink-0">
+                          <BarChart3 className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {(['A', 'B', 'C', 'D', 'E'] as const).map((grade) => {
+                          const count = summary.grade_distribution[grade] ?? 0
+                          const pct =
+                            summary.total_customers > 0
+                              ? (count / summary.total_customers) * 100
+                              : 0
                           return (
                             <button
-                              key={c.id}
+                              key={grade}
                               type="button"
-                              onClick={() => openCustomerDetail(c.id)}
-                              className="w-full py-3 flex items-center justify-between gap-4 text-left hover:bg-neutral-50 px-2 rounded-lg transition-colors cursor-pointer"
+                              onClick={() => {
+                                setGradeFilter(grade)
+                                handleNavigate('customers')
+                              }}
+                              className="w-full text-left group space-y-1 rounded-lg px-2 py-1 -mx-2 hover:bg-neutral-50 transition-colors cursor-pointer"
                             >
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold text-neutral-900 truncate">
-                                  {c.name}
-                                </p>
-                                <p className="text-xs text-neutral-500 tabular-nums">
-                                  Bakiye: {formatMoney(c.net_balance, c.currency)} • Eritme:{' '}
-                                  {c.blended_debt_days.toFixed(1)} gün
-                                </p>
+                              <div className="flex justify-between text-xs">
+                                <span className="font-semibold text-neutral-700 group-hover:text-[#e60000]">
+                                  Sınıf {grade}
+                                </span>
+                                <span className="text-neutral-600 font-medium tabular-nums">
+                                  {count} müşteri ({pct.toFixed(0)}%)
+                                </span>
                               </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span
-                                  className={`hidden sm:inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${lBadge.className}`}
-                                >
-                                  {lBadge.label}
-                                </span>
-                                <span
-                                  className={`rounded-md border px-2.5 py-1 text-xs font-bold tabular-nums ${gradeBadgeClass(
-                                    c.risk_grade
-                                  )}`}
-                                >
-                                  {c.score_out_of_10.toFixed(2)} ({c.risk_grade})
-                                </span>
+                              <div className="h-2 rounded-full bg-neutral-100 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all ${
+                                    grade === 'E' || grade === 'D'
+                                      ? 'bg-[#e60000]'
+                                      : grade === 'C'
+                                        ? 'bg-amber-500'
+                                        : 'bg-neutral-800'
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
                               </div>
                             </button>
                           )
                         })}
                       </div>
-                    </div>
-
-                    {/* Grade Distribution + Recent Uploads */}
-                    <div className="space-y-6">
-                      <div className="bg-white rounded-xl border border-neutral-200 p-6">
-                        <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900 mb-4">
-                          Risk Sınıfı Dağılımı
-                        </h2>
-                        <div className="space-y-3">
-                          {(['A', 'B', 'C', 'D', 'E'] as const).map((grade) => {
-                            const count = summary.grade_distribution[grade] ?? 0
-                            const pct =
-                              summary.total_customers > 0
-                                ? (count / summary.total_customers) * 100
-                                : 0
-                            return (
-                              <div key={grade} className="space-y-1">
-                                <div className="flex justify-between text-xs">
-                                  <span className="font-semibold text-neutral-700">
-                                    Sınıf {grade}
-                                  </span>
-                                  <span className="text-neutral-500 tabular-nums">
-                                    {count} müşteri ({pct.toFixed(0)}%)
-                                  </span>
-                                </div>
-                                <div className="h-2 rounded-full bg-neutral-100 overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-full ${
-                                      grade === 'E' || grade === 'D'
-                                        ? 'bg-[#e60000]'
-                                        : grade === 'C'
-                                          ? 'bg-amber-500'
-                                          : 'bg-neutral-800'
-                                    }`}
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="bg-white rounded-xl border border-neutral-200 p-6">
-                        <h2 className="text-sm font-bold uppercase tracking-wide text-neutral-900 mb-3">
-                          Son Ekstre Yüklemeleri
-                        </h2>
-                        <div className="space-y-2.5">
-                          {summary.recent_uploads.slice(0, 4).map((u) => (
-                            <button
-                              key={u.id}
-                              type="button"
-                              onClick={() => openCustomerDetail(u.customer_id)}
-                              className="w-full text-left rounded-lg border border-neutral-200 hover:border-[#e60000] p-3 transition-colors cursor-pointer"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-xs font-bold text-neutral-900 truncate">
-                                  {u.customer_name}
-                                </p>
-                                <span className="text-[11px] text-neutral-400 shrink-0 tabular-nums">
-                                  {formatDateTr(u.created_at)}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-neutral-500 truncate mt-0.5">
-                                {u.filename}
-                              </p>
-                              <p className="text-[11px] font-semibold text-[#e60000] mt-1 tabular-nums">
-                                +{u.new_tx_added} satır • Bakiye: {formatMoney(u.closing_balance)}
-                              </p>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
+                    </section>
                   </div>
                 )
               )}
