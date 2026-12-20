@@ -109,14 +109,15 @@ interface PageHeaderProps {
 export function PageHeader({ icon, tone = 'brand', title, description, actions }: PageHeaderProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex items-center gap-4 min-w-0">
-        <Icon3D icon={icon} tone={tone} size="lg" />
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+        <Icon3D icon={icon} tone={tone} size="md" className="sm:hidden" />
+        <Icon3D icon={icon} tone={tone} size="lg" className="hidden sm:inline-flex" />
         <div className="min-w-0">
-          <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-neutral-900">
+          <h1 className="text-[19px] sm:text-[22px] leading-tight font-semibold tracking-tight text-neutral-900">
             {title}
           </h1>
           {description && (
-            <p className="text-[13px] text-neutral-500 mt-1 max-w-3xl leading-relaxed">{description}</p>
+            <p className="text-[12.5px] sm:text-[13px] text-neutral-500 mt-1 max-w-3xl leading-relaxed">{description}</p>
           )}
         </div>
       </div>
@@ -138,14 +139,15 @@ interface StatCardProps {
 export function StatCard({ icon, tone, label, value, hint, onClick }: StatCardProps) {
   const body = (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <span className="text-[12px] font-medium text-neutral-500">{label}</span>
-        <Icon3D icon={icon} tone={tone} size="md" />
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[11.5px] sm:text-[12px] font-medium text-neutral-500 leading-snug">{label}</span>
+        <Icon3D icon={icon} tone={tone} size="sm" className="sm:hidden" />
+        <Icon3D icon={icon} tone={tone} size="md" className="hidden sm:inline-flex" />
       </div>
-      <div className="mt-2 text-[26px] leading-none font-semibold tracking-tight text-neutral-900 tabular-nums">
+      <div className="mt-2 text-[17px] sm:text-[26px] leading-tight sm:leading-none font-semibold tracking-tight text-neutral-900 tabular-nums break-words">
         {value}
       </div>
-      {hint && <div className="mt-2.5 text-[12px] text-neutral-500 tabular-nums">{hint}</div>}
+      {hint && <div className="mt-1.5 sm:mt-2.5 text-[11px] sm:text-[12px] text-neutral-500 tabular-nums leading-snug">{hint}</div>}
     </>
   )
   if (onClick) {
@@ -153,13 +155,13 @@ export function StatCard({ icon, tone, label, value, hint, onClick }: StatCardPr
       <button
         type="button"
         onClick={onClick}
-        className="surface surface-hover p-5 text-left cursor-pointer"
+        className="surface surface-hover p-3.5 sm:p-5 text-left cursor-pointer"
       >
         {body}
       </button>
     )
   }
-  return <div className="surface p-5">{body}</div>
+  return <div className="surface p-3.5 sm:p-5">{body}</div>
 }
 
 /** Tanaliz marka işareti (3B karo içinde "T"). */

@@ -85,8 +85,8 @@ export function CityAveragesView({
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         {cityAverages.length > 0 && (
-          <search className="surface !rounded-xl p-3 flex flex-wrap items-center gap-2 w-full">
-            <div className="relative flex-1 min-w-48">
+          <search className="surface !rounded-xl p-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center w-full">
+            <div className="relative col-span-2 sm:flex-1 sm:min-w-48">
               <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
@@ -94,7 +94,7 @@ export function CityAveragesView({
                 placeholder="Şehir ara..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50/60 pl-9 pr-3 text-[13px] focus:bg-white"
+                className="h-10 sm:h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50/60 pl-9 pr-3 text-[13px] focus:bg-white"
               />
             </div>
 
@@ -102,7 +102,7 @@ export function CityAveragesView({
               aria-label="Şehir performans filtresi"
               value={perfFilter}
               onChange={(e) => setPerfFilter(e.target.value as CityPerfFilter)}
-              className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
+              className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
             >
               <option value="ALL">Tüm Şehirler</option>
               <option value="GOOD">İyi Performans (≥ 7,00)</option>
@@ -115,7 +115,7 @@ export function CityAveragesView({
               aria-label="Şehir sıralama ölçütü"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as CitySortOption)}
-              className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
+              className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
             >
               <option value="count_desc">Cari Sayısı: Çok → Az</option>
               <option value="score_desc">Ortalama Puan: Yüksek → Düşük</option>
@@ -153,7 +153,7 @@ export function CityAveragesView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 sm:gap-5">
           {filteredCities.map((ca) => {
             const landmarkTitle = getCityLandmarkName(ca.city)
             const scoreColor =

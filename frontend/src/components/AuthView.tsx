@@ -49,7 +49,7 @@ export function AuthView({
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-brand-600" />
       <div aria-hidden="true" className="absolute -top-48 -right-48 w-[560px] h-[560px] rounded-full bg-brand-600/[0.06] blur-3xl" />
       <img src={logoUrl} alt="Tantex Otomotiv" className="relative mb-8 h-16 w-auto select-none" draggable={false} />
-      <div className="relative w-full max-w-[420px] bg-white rounded-2xl p-8 shadow-xl ring-1 ring-neutral-200">
+      <div className="relative w-full max-w-[420px] bg-white rounded-2xl p-6 sm:p-8 shadow-xl ring-1 ring-neutral-200">
         <div className="flex items-center gap-3.5 pb-6 mb-6 border-b border-neutral-100">
           <Icon3D icon={needsSetup ? ShieldCheck : Lock} tone="brand" size="lg" />
           <div>

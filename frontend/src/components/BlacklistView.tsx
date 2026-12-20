@@ -92,16 +92,17 @@ export function BlacklistView({
     <div className="space-y-5">
       {/* Header & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="relative pl-16 min-w-0">
+        <div className="relative pl-14 sm:pl-16 min-w-0 w-full sm:w-auto sm:flex-1">
           <span className="absolute left-0 top-0">
-            <Icon3D icon={Ban} tone="brand" size="lg" />
+            <Icon3D icon={Ban} tone="brand" size="md" className="sm:hidden" />
+            <Icon3D icon={Ban} tone="brand" size="lg" className="hidden sm:inline-flex" />
           </span>
-          <div className="flex items-center gap-2 min-h-12">
-            <h1 className="text-[22px] font-semibold tracking-tight text-neutral-900">
+          <div className="flex items-center gap-2 min-h-10 sm:min-h-12">
+            <h1 className="text-[19px] sm:text-[22px] leading-tight font-semibold tracking-tight text-neutral-900">
               Kara Liste ({filtered.length})
             </h1>
           </div>
-          <p className="text-[13px] text-neutral-500 mt-0.5 max-w-3xl leading-relaxed">
+          <p className="text-[12.5px] sm:text-[13px] text-neutral-500 mt-0.5 max-w-3xl leading-relaxed">
             Yalnızca risk sınıfı <strong>D (3,00–4,99)</strong> ve <strong>E (&lt;3,00)</strong> olan
             aktif müşteriler kara listeye alınır.
           </p>
@@ -118,8 +119,8 @@ export function BlacklistView({
       </div>
 
       {/* Reason Tabs + Search/Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 surface !rounded-xl p-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3 surface !rounded-xl p-3">
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0">
           {(
             [
               { id: 'ALL', label: `Tümü (${blacklistedAll.length})` },
@@ -131,7 +132,7 @@ export function BlacklistView({
               key={tab.id}
               type="button"
               onClick={() => setGradeFilter(tab.id)}
-              className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`h-9 sm:h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                 gradeFilter === tab.id
                   ? 'bg-brand-600 text-white shadow-sm'
                   : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
@@ -142,8 +143,8 @@ export function BlacklistView({
           ))}
         </div>
 
-        <search className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <search className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <div className="relative col-span-2">
             <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -151,7 +152,7 @@ export function BlacklistView({
               placeholder="Müşteri, şehir veya VKN ara..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-xs shadow-xs w-56"
+              className="h-10 sm:h-9 w-full sm:w-56 rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-xs shadow-xs"
             />
           </div>
 
@@ -159,7 +160,7 @@ export function BlacklistView({
             aria-label="Kara liste şehir filtresi"
             value={cityFilter}
             onChange={(e) => setCityFilter(e.target.value)}
-            className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
+            className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
           >
             <option value="ALL">Tüm Şehirler</option>
             {availableCities.map((ct) => (
@@ -174,7 +175,7 @@ export function BlacklistView({
             aria-label="Kara liste sıralama"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as BlacklistSort)}
-            className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
+            className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
           >
             <option value="score_asc">Puan: En Düşük → Yüksek</option>
             <option value="overdue_desc">Ödeme Gecikmesi: En Uzun</option>

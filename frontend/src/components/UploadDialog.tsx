@@ -190,9 +190,9 @@ export function UploadDialog({
         if (uploading) e.preventDefault()
       }}
       onClose={onClose}
-      className="w-full max-w-2xl rounded-2xl bg-white p-0 shadow-xl border border-neutral-200 text-neutral-900"
+      className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-0 shadow-xl border border-neutral-200 text-neutral-900 max-sm:max-w-none max-sm:mx-0! max-sm:mb-0! max-sm:mt-auto! max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+      <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-neutral-200">
         <div className="flex items-center gap-3.5">
           <Icon3D icon={FileUp} tone="brand" size="md" />
           <div>
@@ -217,7 +217,7 @@ export function UploadDialog({
         </button>
       </div>
 
-      <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+      <div className="p-4 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
         {!uploading && !response && (
           <div
             onDragOver={(e) => {
@@ -226,7 +226,7 @@ export function UploadDialog({
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
-            className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
+            className={`border-2 border-dashed rounded-xl p-4 sm:p-6 text-center transition-colors ${
               dragging
                 ? 'border-brand-600 bg-red-50/50'
                 : 'border-neutral-300 bg-neutral-50 hover:border-neutral-400'
@@ -305,7 +305,7 @@ export function UploadDialog({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-2xl border border-brand-600/30 bg-red-50/30 p-6 space-y-4"
+            className="rounded-2xl border border-brand-600/30 bg-red-50/30 p-4 sm:p-6 space-y-4"
           >
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -462,7 +462,7 @@ export function UploadDialog({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-2xl">
+      <div className="flex items-center justify-end gap-3 px-4 sm:px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-2xl">
         {uploading ? (
           <button
             type="button"

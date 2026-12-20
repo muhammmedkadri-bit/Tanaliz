@@ -59,6 +59,8 @@
   }
 
   html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -364,4 +366,36 @@ dialog.nav-drawer:modal {
     border-color: var(--color-neutral-300);
     color: var(--color-neutral-900);
   }
+}
+
+/* ── Mobil ────────────────────────────────────────────────────────────── */
+button,
+a,
+select,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  /* iOS odaklanınca sayfayı yakınlaştırmasın diye form alanları 16px */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

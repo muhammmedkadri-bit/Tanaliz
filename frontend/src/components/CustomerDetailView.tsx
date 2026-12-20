@@ -242,7 +242,7 @@ export function CustomerDetailView({
   return (
     <div className="space-y-4">
       {/* Top-left outside back button */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -251,50 +251,50 @@ export function CustomerDetailView({
           <ArrowLeft className="w-4 h-4" /> Müşteri Listesine Geri Dön
         </button>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2">
           {customer.is_archived && (
             <span className="inline-flex items-center gap-1 rounded-md bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
               Arşivlenmiş Cari
             </span>
           )}
         {/* Top-right action buttons: Excel, PDF İndir, Ekstre Yükle, Arşivle, Sil */}
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="grid grid-cols-5 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
           <button
             type="button"
             onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
-            className="btn-secondary h-9 inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold cursor-pointer"
+            className="btn-secondary inline-flex items-center gap-1 sm:gap-1.5 rounded-lg font-semibold cursor-pointer flex-col sm:flex-row h-14 sm:h-9 justify-center text-[11px] sm:text-xs px-1 sm:px-3"
           >
-            <Download className="w-3.5 h-3.5" /> Excel
+            <Download className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> Excel
           </button>
           <button
             type="button"
             onClick={() => void api.downloadCustomerPdfReport(customer.id, customer.name)}
-            className="btn-secondary h-9 inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold cursor-pointer"
+            className="btn-secondary inline-flex items-center gap-1 sm:gap-1.5 rounded-lg font-semibold cursor-pointer flex-col sm:flex-row h-14 sm:h-9 justify-center text-[11px] sm:text-xs px-1 sm:px-3"
           >
-            <FileText className="w-3.5 h-3.5" /> PDF İndir
+            <FileText className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="sm:hidden">PDF</span><span className="hidden sm:inline">PDF İndir</span>
           </button>
           {canEdit && (
             <button
               type="button"
               onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
-              className="h-9 inline-flex items-center gap-1.5 rounded-lg btn-primary px-3.5 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg btn-primary font-semibold text-white cursor-pointer flex-col sm:flex-row h-14 sm:h-9 justify-center text-[11px] sm:text-xs px-1 sm:px-3 sm:px-3.5"
             >
-              <FileUp className="w-3.5 h-3.5" /> Ekstre Yükle
+              <FileUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="sm:hidden">Ekstre</span><span className="hidden sm:inline">Ekstre Yükle</span>
             </button>
           )}
           {canEdit && (
             <button
               type="button"
               onClick={() => void handleToggleArchive()}
-              className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 cursor-pointer"
+              className="btn-secondary inline-flex items-center gap-1 sm:gap-1.5 rounded-lg font-semibold cursor-pointer flex-col sm:flex-row h-14 sm:h-9 justify-center text-[11px] sm:text-xs px-1 sm:px-3"
             >
               {customer.is_archived ? (
                 <>
-                  <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
+                  <ArchiveRestore className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="sm:hidden">Çıkar</span><span className="hidden sm:inline">Arşivden Çıkar</span>
                 </>
               ) : (
                 <>
-                  <Archive className="w-3.5 h-3.5" /> Arşivle
+                  <Archive className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> Arşivle
                 </>
               )}
             </button>
@@ -304,9 +304,9 @@ export function CustomerDetailView({
               type="button"
               onClick={handleDeleteCustomer}
               aria-label="Müşteriyi sil"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 text-brand-600 cursor-pointer"
+              className="h-14 sm:h-9 sm:w-9 inline-flex flex-col items-center justify-center gap-1 rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 text-brand-600 text-[11px] font-semibold cursor-pointer"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4" /><span className="sm:hidden">Sil</span>
             </button>
           )}
         </div>
@@ -315,15 +315,15 @@ export function CustomerDetailView({
 
       {/* Grade-colored Customer Header Card with inner metric containers */}
       <section
-        className="surface relative overflow-hidden p-6 space-y-5"
+        className="surface relative overflow-hidden p-4 sm:p-6 space-y-5"
       >
         <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 opacity-80 ${scoreCardTheme(score.risk_grade).topBar}`} />
         <div className="flex flex-col gap-4">
           <div className="flex items-start gap-4 min-w-0 flex-1">
-          <Icon3D icon={Building2} tone="brand" size="xl" />
+          <Icon3D icon={Building2} tone="brand" size="xl" className="hidden sm:inline-flex" />
           <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-[22px] font-semibold tracking-tight text-neutral-900">
+              <h1 className="text-[19px] sm:text-[22px] leading-snug font-semibold tracking-tight text-neutral-900 break-words">
                 {customer.name}
               </h1>
 
@@ -360,14 +360,14 @@ export function CustomerDetailView({
                 </span>
               </div>
 
-              <div className="flex items-start gap-2">
+              <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
                 <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <span className="text-neutral-500 shrink-0">Adres:</span>
-                <span className="font-medium text-neutral-800">
+                <span className="font-medium text-neutral-800 min-w-0 flex-1 basis-48">
                   {customer.address || 'Adres belirtilmemiş'}
                 </span>
                 {city_benchmark && (
-                  <span className="text-[11px] text-neutral-600 bg-neutral-100 rounded px-2 py-0.5 tabular-nums shrink-0">
+                  <span className="text-[11px] text-neutral-600 bg-neutral-100 rounded px-2 py-0.5 tabular-nums">
                     {city_benchmark.city} Ort: <strong>{city_benchmark.avg_score_out_of_10.toFixed(2)}/10</strong> ({city_benchmark.customer_count} cari)
                   </span>
                 )}
@@ -384,9 +384,9 @@ export function CustomerDetailView({
           </div>
           </div>
 
-          <div className="flex flex-col items-start gap-2 sm:pl-[72px]">
+          <div className="flex flex-col items-stretch sm:items-start gap-2 sm:pl-[72px]">
             {/* Compact Single-Line Güncel Net Bakiye directly below top-right buttons */}
-            <div className="h-9 inline-flex items-center gap-2 rounded-lg bg-neutral-50 border border-neutral-200 px-3 text-xs whitespace-nowrap shadow-2xs tabular-nums">
+            <div className="min-h-9 py-2 sm:py-0 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-neutral-50 border border-neutral-200 px-3 text-xs shadow-2xs tabular-nums">
               <span className="text-[11px] font-medium text-neutral-500">
                 Güncel Net Bakiye:
               </span>
@@ -726,18 +726,18 @@ Açık Bakiye Yaşı
           aria-expanded={ledgerOpen}
           aria-controls={ledgerPanelId}
           onClick={() => setLedgerOpen((prev) => !prev)}
-          className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-neutral-50 transition-colors cursor-pointer"
+          className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-neutral-50 transition-colors cursor-pointer"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <Icon3D icon={ListOrdered} tone="brand" size="sm" />
             <span className="text-[14px] font-semibold text-neutral-900">
               Cari Hareket Dökümü ({transactions.length} İşlem)
             </span>
-            <span className="text-[11px] text-neutral-400">
+            <span className="hidden md:inline text-[11px] text-neutral-400">
               {ledgerOpen ? 'Kapatmak için tıklayın' : 'Tüm fatura ve tahsilatları görmek için açın'}
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600">
+          <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-brand-600">
             {ledgerOpen ? (
               <>
                 Gizle <ChevronUp className="w-4 h-4" />
@@ -752,12 +752,12 @@ Açık Bakiye Yaşı
 
         {ledgerOpen && (
           <div id={ledgerPanelId} className="border-t border-neutral-200">
-            <div className="px-5 py-3 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-3 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
               <span id={txCaptionId} className="text-xs font-semibold text-neutral-600">
                 Gösterilen: {filteredTxs.length} / {transactions.length}
               </span>
 
-              <search className="flex flex-wrap items-center gap-2">
+              <search className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -766,14 +766,14 @@ Açık Bakiye Yaşı
                     placeholder="Açıklama veya fatura no..."
                     value={txSearch}
                     onChange={(e) => setTxSearch(e.target.value)}
-                    className="rounded-lg border border-neutral-300 bg-white pl-8 pr-3 py-1.5 text-xs w-56"
+                    className="rounded-lg border border-neutral-300 bg-white pl-8 pr-3 py-2 sm:py-1.5 text-[13px] sm:text-xs w-full sm:w-56"
                   />
                 </div>
                 <select
                   aria-label="Kategori filtresi"
                   value={txCategory}
                   onChange={(e) => setTxCategory(e.target.value)}
-                  className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs bg-white"
+                  className="rounded-lg border border-neutral-300 px-3 py-2 sm:py-1.5 text-[13px] sm:text-xs bg-white w-full sm:w-auto"
                 >
                   <option value="ALL">Tüm İşlem Türleri</option>
                   {Object.entries(CATEGORY_LABELS).map(([k, lbl]) => (
@@ -785,11 +785,70 @@ Açık Bakiye Yaşı
               </search>
             </div>
 
+            {/* Mobil: kart listesi */}
+            <ul className="md:hidden divide-y divide-neutral-100 max-h-[70vh] overflow-y-auto overscroll-contain">
+              {filteredTxs.map((tx) => {
+                const isExpanded = !!expandedItems[tx.line_index]
+                const bal = Number(tx.running_balance)
+                const debit = Number(tx.debit)
+                const credit = Number(tx.credit)
+                return (
+                  <li key={tx.line_index} className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="font-semibold text-neutral-700 tabular-nums">{formatDateTr(tx.tx_date)}</span>
+                          <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-medium text-neutral-600">
+                            {CATEGORY_LABELS[tx.category] ?? tx.category}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] font-medium text-neutral-900 break-words">{tx.title}</p>
+                      </div>
+                      <div className="text-right shrink-0 tabular-nums">
+                        {debit > 0 && (
+                          <p className="text-[13px] font-semibold text-neutral-900">+{formatMoney(tx.debit, cur)}</p>
+                        )}
+                        {credit > 0 && (
+                          <p className="text-[13px] font-semibold text-emerald-700">−{formatMoney(tx.credit, cur)}</p>
+                        )}
+                        <p className={`text-[11px] mt-0.5 ${bal < 0 ? 'text-emerald-700' : 'text-neutral-500'}`}>
+                          Bakiye {formatMoney(tx.running_balance, cur)}
+                        </p>
+                      </div>
+                    </div>
+                    {tx.items_text.length > 0 && (
+                      <div className="mt-1.5 text-[12px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedItems((prev) => ({ ...prev, [tx.line_index]: !isExpanded }))
+                          }
+                          className="text-brand-600 font-medium cursor-pointer py-1"
+                        >
+                          {isExpanded ? 'Ürün kalemlerini gizle' : `${tx.items_text.length} ürün kalemini göster`}
+                        </button>
+                        {isExpanded && (
+                          <ul className="mt-1 space-y-0.5 text-neutral-600 pl-3 border-l-2 border-neutral-200">
+                            {tx.items_text.map((line, i) => (
+                              <li key={i}>{line}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+              {filteredTxs.length === 0 && (
+                <li className="px-4 py-8 text-center text-[13px] text-neutral-500">İşlem bulunamadı.</li>
+              )}
+            </ul>
+
             <div
               tabIndex={0}
               role="region"
               aria-labelledby={txCaptionId}
-              className="table-wrapper max-h-[460px]"
+              className="table-wrapper max-h-[460px] hidden md:block"
             >
               <table className="text-xs text-left">
                 <caption className="visually-hidden">Cari hesap tüm hareketler</caption>

@@ -82,7 +82,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
         title="Ekip & Yetkiler"
         description="Ekip üyelerini ekleyin, rollerini ve erişimlerini yönetin."
       />
-      <div className="surface p-6">
+      <div className="surface p-4 sm:p-6">
         <div className="flex items-center gap-3 mb-5">
           <Icon3D icon={UserPlus} tone="brand" size="sm" variant="soft" />
           <h2 id={formHeadingId} className="text-[15px] font-semibold text-neutral-900">
@@ -178,7 +178,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
       </div>
 
       <div className="surface overflow-hidden">
-        <div className="px-6 py-4 border-b border-neutral-200">
+        <div className="px-4 sm:px-6 py-4 border-b border-neutral-200">
           <h3 id={tableCaptionId} className="text-sm font-bold text-neutral-900">
             Şirket Kullanıcıları ({users.length})
           </h3>
@@ -187,7 +187,56 @@ export function UsersView({ currentUser }: UsersViewProps) {
           </p>
         </div>
 
-        <div tabIndex={0} role="region" aria-labelledby={tableCaptionId} className="table-wrapper">
+        {/* Mobil: kart listesi */}
+        <ul className="md:hidden divide-y divide-neutral-100">
+          {loading ? (
+            <li className="px-4 py-6 text-center text-sm text-neutral-500">Yükleniyor...</li>
+          ) : (
+            users.map((u) => (
+              <li key={u.id} className="px-4 py-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-neutral-900 truncate">{u.full_name}</p>
+                    <p className="text-xs text-neutral-500 truncate">{u.email}</p>
+                  </div>
+                  <span
+                    className={`shrink-0 inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      u.is_active
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                    }`}
+                  >
+                    {u.is_active ? 'Aktif' : 'Pasif'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <select
+                    aria-label={`${u.full_name} rolü`}
+                    value={u.role}
+                    disabled={u.id === currentUser.id}
+                    onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
+                    className="h-10 flex-1 rounded-lg border border-neutral-300 px-2.5 text-xs bg-white disabled:opacity-60"
+                  >
+                    <option value="admin">{roleLabel('admin')}</option>
+                    <option value="analyst">{roleLabel('analyst')}</option>
+                    <option value="viewer">{roleLabel('viewer')}</option>
+                  </select>
+                  {u.id !== currentUser.id && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(u)}
+                      className="btn-secondary h-10 shrink-0 rounded-lg px-3 text-xs font-semibold text-brand-600 cursor-pointer"
+                    >
+                      {u.is_active ? 'Pasife Al' : 'Aktifleştir'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
+
+        <div tabIndex={0} role="region" aria-labelledby={tableCaptionId} className="table-wrapper hidden md:block">
           <table className="text-sm text-left">
             <caption className="visually-hidden">Şirket kullanıcı listesi</caption>
             <thead className="bg-neutral-50 text-xs uppercase text-neutral-500 border-b border-neutral-200">

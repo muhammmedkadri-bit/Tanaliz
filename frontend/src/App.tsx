@@ -559,7 +559,8 @@ export function App() {
         )}
 
         {/* Mobile-only compact menu bar */}
-        <div className="lg:hidden h-14 bg-white border-b border-neutral-200 px-4 flex items-center justify-between sticky top-0 z-20">
+        <div className="lg:hidden pt-safe bg-white/95 backdrop-blur-md border-b border-neutral-200 sticky top-0 z-20">
+          <div className="h-14 px-4 flex items-center justify-between">
           <button
             type="button"
             aria-label="Menüyü aç"
@@ -579,9 +580,10 @@ export function App() {
               <FileUp className="w-3.5 h-3.5" /> PDF Yükle
             </button>
           )}
+          </div>
         </div>
 
-        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 relative">
+        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pt-6 lg:py-8 relative">
           {showLoaderOverlay ? (
             <div
               role="status"
@@ -685,7 +687,7 @@ export function App() {
                 summary && (
                   <>
                     {/* KPI row */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                       <StatCard
                         icon={Users}
                         tone="brand"
@@ -736,7 +738,7 @@ export function App() {
 
                     <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
                       {/* Risk distribution */}
-                      <section className="surface p-6 xl:col-span-2 flex flex-col gap-6">
+                      <section className="surface p-4 sm:p-6 xl:col-span-2 flex flex-col gap-6">
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div className="flex items-center gap-3">
                             <Icon3D icon={BarChart3} tone="brand" size="sm" variant="soft" />
@@ -764,7 +766,7 @@ export function App() {
                                 <div key={k} className="border-t border-dashed border-neutral-200" />
                               ))}
                             </div>
-                            <div className="relative h-full flex items-end justify-between gap-4 sm:gap-8 px-2">
+                            <div className="relative h-full flex items-end justify-between gap-3 sm:gap-8 px-0 sm:px-2">
                               {gradeCounts.map(({ grade, count }) => {
                                 const barPct = Math.round((count / maxGradeCount) * 100)
                                 return (
@@ -793,7 +795,7 @@ export function App() {
                               })}
                             </div>
                           </div>
-                          <div className="flex justify-between gap-4 sm:gap-8 px-4 pt-3 border-t border-neutral-200">
+                          <div className="flex justify-between gap-2 sm:gap-8 px-1 sm:px-4 pt-3 border-t border-neutral-200">
                             {gradeCounts.map(({ grade, count }) => {
                               const share =
                                 summary.total_customers > 0
@@ -805,7 +807,7 @@ export function App() {
                                     Sınıf {grade}
                                   </span>
                                   <span className="text-[11px] text-neutral-400 tabular-nums">
-                                    {gradeLabel[grade]} · %{share}
+                                    <span className="hidden sm:inline">{gradeLabel[grade]} · </span>%{share}
                                   </span>
                                 </div>
                               )
@@ -815,7 +817,7 @@ export function App() {
                       </section>
 
                       {/* Receivables by risk grade */}
-                      <section className="surface p-6 flex flex-col gap-5">
+                      <section className="surface p-4 sm:p-6 flex flex-col gap-5">
                         <div className="flex items-center gap-3">
                           <Icon3D icon={PieChart} tone="brand" size="sm" variant="soft" />
                           <div>
@@ -969,8 +971,8 @@ export function App() {
                 }
               />
 
-              <search className="surface p-3 flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 min-w-56">
+              <search className="surface p-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                <div className="relative col-span-2 sm:flex-1 sm:min-w-56">
                   <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
@@ -978,14 +980,14 @@ export function App() {
                     placeholder="Müşteri adı, VKN veya şehir ara..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50/60 pl-9 pr-3 text-[13px] placeholder:text-neutral-400 focus:bg-white"
+                    className="h-10 sm:h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50/60 pl-9 pr-3 text-[13px] placeholder:text-neutral-400 focus:bg-white"
                   />
                 </div>
                 <select
                   aria-label="Şehir filtresi"
                   value={cityFilter}
                   onChange={(e) => setCityFilter(e.target.value)}
-                  className="h-9 rounded-lg border border-neutral-200 px-2.5 text-[13px] bg-white font-medium text-neutral-700"
+                  className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-[13px] bg-white font-medium text-neutral-700"
                 >
                   <option value="ALL">Tüm Şehirler</option>
                   {availableCities.map((ct) => (
@@ -999,7 +1001,7 @@ export function App() {
                   aria-label="Risk sınıfı filtresi"
                   value={gradeFilter}
                   onChange={(e) => setGradeFilter(e.target.value)}
-                  className="h-9 rounded-lg border border-neutral-200 px-2.5 text-[13px] bg-white font-medium text-neutral-700"
+                  className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-[13px] bg-white font-medium text-neutral-700"
                 >
                   <option value="ALL">Tüm Sınıflar</option>
                   <option value="A">Sınıf A (8.5–10)</option>
@@ -1012,7 +1014,7 @@ export function App() {
                   aria-label="Sıralama ölçütü"
                   value={sortOption}
                   onChange={(e) => setSortOption(e.target.value as SortOption)}
-                  className="h-9 rounded-lg border border-neutral-200 px-2.5 text-[13px] bg-white font-medium text-neutral-700"
+                  className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-[13px] bg-white font-medium text-neutral-700 col-span-2"
                 >
                   <option value="score_asc">Puan: Düşük → Yüksek</option>
                   <option value="score_desc">Puan: Yüksek → Düşük</option>
@@ -1255,7 +1257,7 @@ export function App() {
               <div
                 role="region"
                 aria-label="Cari görünüm seçici"
-                className="fixed bottom-5 right-6 z-30 inline-flex items-center gap-1 rounded-2xl border border-neutral-200 bg-white/85 backdrop-blur-xl p-1 shadow-xl"
+                className="fixed z-30 left-1/2 -translate-x-1/2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:left-auto lg:translate-x-0 lg:bottom-5 lg:right-6 inline-flex items-center gap-1 rounded-2xl border border-neutral-200 bg-white/90 backdrop-blur-xl p-1 shadow-xl"
               >
                 <button
                   type="button"
@@ -1309,6 +1311,51 @@ export function App() {
           )}
         </main>
       </div>
+
+      {/* Mobil alt sekme çubuğu */}
+      <nav
+        aria-label="Hızlı gezinme"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-neutral-200 pb-safe shadow-[0_-4px_16px_-8px_rgb(16_24_40/0.12)]"
+      >
+        <div className="grid grid-cols-5">
+          {(
+            [
+              { id: 'home', label: 'Genel', icon: LayoutDashboard, count: 0 },
+              { id: 'customers', label: 'Müşteriler', icon: Building2, count: 0 },
+              { id: 'delayed', label: 'Geciken', icon: Clock, count: delayedCount },
+              { id: 'risky', label: 'Riskli', icon: ShieldAlert, count: riskyCount },
+              { id: 'blacklist', label: 'Kara Liste', icon: Ban, count: blacklistCount },
+            ] as { id: NavSection; label: string; icon: typeof Clock; count: number }[]
+          ).map((t) => {
+            const Icon = t.icon
+            const isActive = activeSection === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => handleNavigate(t.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 pt-2.5 pb-2 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                  isActive ? 'text-brand-600' : 'text-neutral-500 active:text-neutral-800'
+                }`}
+              >
+                {isActive && (
+                  <span aria-hidden="true" className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-brand-600" />
+                )}
+                <span className="relative">
+                  <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.3 : 1.9} />
+                  {t.count > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-brand-600 text-white text-[9px] font-bold leading-4 text-center tabular-nums ring-2 ring-white">
+                      {t.count > 99 ? '99+' : t.count}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate max-w-full px-0.5">{t.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
 
       <UploadDialog
         open={uploadOpen}
