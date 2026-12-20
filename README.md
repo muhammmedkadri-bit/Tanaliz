@@ -7,30 +7,9 @@ Paraşüt'ten dışa aktarılan **İşlem Dökümü (PDF)** ekstrelerini koordin
 - **Mutabakat Kilidi:** Her satırda `Önceki Bakiye + Borç - Alacak = Yeni Bakiye` ve alt toplam kontrolü yapılır. `0,01` birim sapma varsa sistem hatalı veriyi kaydetmez.
 - **Paraşüt Hareket Sınıflandırması:** Satış Faturaları, Ödeme/Program Aktarımları, Müşteriden Tahsilatlar (hizmet/masraf mahsupları dahil), İskontolar ve `Fiş / Fatura` (alış/iade/garanti mahsubu) ayrı kırılımlarla raporlanır.
 - **FIFO + Yaşlandırma (Aging) + Eksi Bakiye Desteği:** Eksiye düşen bakiyeler (müşteri avansı) sonraki faturaları `0 gün` gecikmeyle kapatır. Hem kapanan borçların ağırlıklı eritme süresi hem de açık borçların yaşı (`0-15`, `16-30`, `31-60`, `61-90`, `90+` gün) hesaplanır.
-- **10 Üzerinden Şeffaf Puanlama (v3):** Aşağıdaki "Puanlama Sistemi" bölümüne bakın. Kredi risk limiti puanı etkilemez, ayrıca izlenir.
+- **10 Üzerinden Şeffaf Puanlama & Kredi Risk Limiti:** Borç eritme hızı (%35), tahsilat/borç oranı (%30), ödeme düzenliliği (%15), kredi risk limiti uyumu (%15) ve işlem hacmi (%5) ağırlıklarıyla puanlanır.
 - **Çok Kullanıcılı Şirket Yapısı:** `admin`, `analyst` ve `viewer` rolleriyle tüm ekip aynı güncel cari havuzunu paylaşır. Aynı müşteriye yeni PDF yüklendiğinde mükerrer satırlar atlanır ve puan geçmişi kaydedilir.
 - **Excel (.xlsx) Dışa Aktarım:** Her müşteri için 3 sayfalı özet, açık borçlar ve hareket dökümü indirilebilir.
-
-## Puanlama Sistemi (v3 — bakiye bazlı)
-
-Puan, faturaları ödemelerle eşleştiren FIFO yerine **cari hesabın tüm zamanlardaki günlük bakiye serisi ve gerçek tahsilatlar** üzerinden hesaplanır (`backend/app/core/balance.py`, `backend/app/core/scoring.py`). FIFO motoru yalnızca açık bakiye yaşlandırma tablosu için kalır.
-
-**Gerçek ödeme sayılanlar:** Müşteriden Tahsilat ve alış faturaları (`Fiş / Fatura`). İskonto, iade ve garanti kayıtları bakiyeyi düşürür ama ödeme sayılmaz.
-
-| Bileşen | Puan | Ölçtüğü şey |
-|---|---|---|
-| Bakiye Eritme Ortalaması | 50 | Tüm zamanlar ortalama bakiye ÷ günlük ortalama gerçek tahsilat: borç, müşterinin ödeme hızıyla ortalama kaç günde eriyor (≤35 gün tam puan). |
-| Borç Yükü ve Tahsilat Oranı | 30 | Bugünkü bakiye ÷ aylık ortalama satış (≤1,15 ay ≈ 35 gün tam puan). |
-| Ödeme Gücü | 20 | Ödemelerin, ödeme anındaki bakiyenin ortalama ne kadarını kapattığı. |
-
-**Kategoriler (vade herkes için 35 gün):**
-- **Kara Liste:** bakiye eritme ortalaması **45 gün ve üzeri** veya risk sınıfı D/E. Puan en fazla **4,99**; tavan 90 günde 2,99'a, 180 günde 0,99'a iner.
-- **Riskli:** Kara Listede olmayan ve bakiye eritme ortalaması **36–44 gün** olan (puan en fazla 6,99), puanı 5,00–6,99 olan veya **Erimeyen Borçlanma** rozetli müşteriler. Kara Listedeki müşteriler Riskli sayfasında gösterilmez.
-- **Geciken Müşteriler** sayfası bilgi amaçlıdır: açık bakiyesi olup son ödemesinin üzerinden 35 günden fazla geçenleri listeler, kategoriyi etkilemez.
-
-Ödemeler arasında boşluk bırakan ama borcunu ortalamada hızlı eriten sadık müşteri cezalandırılmaz. Az hareketli müşteri de cezalandırılmaz: bir alış ve zamanında bir ödeme 10 puan alabilir.
-
-**Notlar:** A ≥ 8,50 · B ≥ 7,00 · C ≥ 5,00 · D ≥ 3,00 · E < 3,00.
 
 ## Hızlı Başlangıç (Lokal)
 

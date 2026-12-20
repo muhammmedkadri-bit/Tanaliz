@@ -1,25 +1,8 @@
-"""Tanaliz müşteri puanlama — v3 (bakiye bazlı, tüm zamanlar).
-
-FIFO eşleştirmesi kullanılmaz: puan, cari hesabın tüm zamanlardaki günlük
-bakiye serisi ve gerçek tahsilatlar üzerinden hesaplanır (bkz. balance.py).
-
-    A. Bakiye eritme ortalaması      (50) — Ortalama borç, müşterinin ödeme hızıyla kaç günde erir?
-    B. Borç yükü ve tahsilat oranı   (30) — Bugünkü bakiye kaç aylık satışa denk?
-    C. Ödeme gücü                    (20) — Ödemeler bakiyenin ne kadarını kapatıyor?
-
-Vade herkes için 35 gündür. Bakiye eritme ortalaması 35 günü aşan müşteri
-RISKLI (puan en fazla 6,99), 45 gün ve üzeri olan KARA_LISTE sayılır (puan en
-fazla 4,99; 90 günde 2,99'a, 180 günde 0,99'a iner). Ödemeler arasında boşluk
-bırakan ama borcunu düzenli eriten sadık müşteri bu yüzden cezalandırılmaz.
-Az hareketli müşteri de cezalandırılmaz: bir alış + zamanında bir ödeme 10 puan alabilir.
-"""
-
 from __future__ import annotations
 
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
-from .balance import KARA_LISTE_GUN, VADE_GUN, compute_balance_metrics
 from .models import (
     FifoAnalysis,
     ParsedStatement,
@@ -31,26 +14,15 @@ from .models import (
 ZERO = Decimal("0.00")
 TWO_PLACES = Decimal("0.01")
 
-RISKLI_TAVAN = Decimal("6.99")
-# Kara Liste tavanı eritme süresi uzadıkça kademeli düşer: 45g → 4,99 · 90g → 2,99 · 180g → 0,99
-KARA_LISTE_TAVAN_EGRISI = [(45.0, 4.99), (90.0, 2.99), (180.0, 0.99)]
-
-# Eğriler (x, çarpan) — parçalı doğrusal, keskin sıçrama yok
-ERITME_EGRISI = [(35.0, 1.00), (45.0, 0.70), (60.0, 0.45), (90.0, 0.20), (180.0, 0.00)]
-BORC_YUKU_EGRISI = [(1.15, 1.00), (2.0, 0.60), (3.0, 0.30), (6.0, 0.00)]  # 1,15 ay ≈ 35 gün
-ODEME_GUCU_EGRISI = [(5.0, 0.00), (15.0, 0.25), (30.0, 0.60), (50.0, 1.00)]
-
 
 def _q2(val: Decimal) -> Decimal:
     return val.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
 
 
-def _d(val: float) -> Decimal:
-    return _q2(Decimal(str(val)))
-
-
-def _piecewise_linear(value: float, breakpoints: list[tuple[float, float]]) -> float:
-    """Evaluate a piecewise linear curve given (x, y) pairs sorted by x."""
+def _piecewise_linear(
+    value: float, breakpoints: list[tuple[float, float]]
+) -> float:
+    """Evaluate a decreasing/piecewise linear curve given sorted (x, y) pairs."""
     if value <= breakpoints[0][0]:
         return breakpoints[0][1]
     for i in range(1, len(breakpoints)):
@@ -68,106 +40,219 @@ def compute_customer_score(
     stats: StatementStatistics,
     credit_limit: Optional[Decimal] = None,
 ) -> ScoreResult:
-    """Compute a transparent 0-10 customer reliability score (v3) and risk status."""
+    """Compute a transparent 0-10 customer reliability score and risk status."""
     warnings: list[str] = []
-    cur = statement.currency
-    m = compute_balance_metrics(statement, as_of_date=fifo.as_of_date)
-    borclu = m.net_bakiye > Decimal("1.00")
-
     if not statement.reconciliation.passed:
-        warnings.append("DİKKAT: PDF bakiye mutabakatı başarısız; skor güvenilir değil.")
-
-    # A. Bakiye eritme ortalaması (50)
-    eritme = float(m.bakiye_eritme_gun) if m.bakiye_eritme_gun is not None else 0.0
-    eritme_factor = _piecewise_linear(eritme, ERITME_EGRISI)
-    if m.ortalama_bakiye <= ZERO:
-        eritme_expl = "Tüm zamanlar boyunca borç birikmemiş."
-    elif m.gercek_tahsilat <= ZERO:
-        eritme_expl = f"Hiç gerçek ödeme yok; borç {eritme:.0f} gündür erimiyor."
-    else:
-        eritme_expl = (
-            f"Ortalama bakiye {m.ortalama_bakiye:,.2f} {cur}, günlük ortalama tahsilat "
-            f"{m.gunluk_ortalama_tahsilat:,.2f} {cur} → borç ortalama {eritme:.0f} günde eriyor "
-            f"(vade {VADE_GUN} gün)."
+        warnings.append(
+            "DİKKAT: PDF bakiye mutabakatı başarısız; skor güvenilir değil."
         )
-    eritme_pts = _d(50.0 * eritme_factor)
 
-    # B. Borç yükü ve tahsilat oranı (30)
-    if not borclu:
-        load_factor = 1.0
-        load_expl = f"Açık bakiye yok. Tahsilat oranı %{m.tahsilat_orani}."
-    elif m.borc_yuku_ay is None:
-        load_factor = 0.0
-        load_expl = f"Satış yok ama {m.net_bakiye:,.2f} {cur} açık bakiye var."
-    else:
-        load_factor = _piecewise_linear(float(m.borc_yuku_ay), BORC_YUKU_EGRISI)
-        load_expl = (
-            f"Açık bakiye {m.net_bakiye:,.2f} {cur} ≈ {m.borc_yuku_ay} aylık ortalama satış. "
-            f"Tahsilat oranı %{m.tahsilat_orani} ({m.gercek_tahsilat:,.2f} / {m.toplam_borc:,.2f} {cur})."
+    tx_count = len(statement.transactions)
+    debit_events = stats.satis_faturasi_adedi + stats.odeme_aktarim_adedi
+    if tx_count < 3 or debit_events < 2:
+        data_confidence = "YETERSIZ"
+        warnings.append(
+            f"Hareket sayısı az ({tx_count} işlem); puan geçici/ön gösterim niteliğindedir."
         )
-    load_pts = _d(30.0 * load_factor)
-
-    # C. Ödeme gücü (20)
-    if not borclu:
-        power_factor = 1.0
-        power_expl = "Açık bakiye yok."
-    elif m.odeme_gucu_orani is None:
-        power_factor = 0.0
-        power_expl = "Borç var ama hiç gerçek ödeme yok."
+    elif tx_count < 8:
+        data_confidence = "ORTA"
     else:
-        cov = float(m.odeme_gucu_orani)
-        power_factor = _piecewise_linear(cov, ODEME_GUCU_EGRISI)
-        power_expl = f"Ödemeler bakiyenin ortalama %{m.odeme_gucu_orani} kadarını kapatıyor."
-        if cov < 30.0:
-            warnings.append(
-                f"Sinsi borçlanma eğilimi: ödemeler ortalama %{m.odeme_gucu_orani} bakiye kapatıyor (eşik %30)."
+        data_confidence = "YUKSEK"
+
+    # 1. Borç Eritme Hızı & Açık Bakiye Yaşı (40 pts = 28 + 12)
+    blended_days = float(fifo.blended_debt_days)
+    speed_factor = _piecewise_linear(
+        blended_days,
+        [
+            (7.0, 1.00),
+            (15.0, 0.90),
+            (30.0, 0.72),
+            (45.0, 0.52),
+            (60.0, 0.35),
+            (90.0, 0.15),
+            (180.0, 0.00),
+        ],
+    )
+    blended_pts = Decimal(str(28.0 * speed_factor))
+
+    if fifo.open_debt_amount == ZERO:
+        aging_factor = 1.0
+    else:
+        aging_factor = _piecewise_linear(
+            float(fifo.oldest_open_age_days),
+            [
+                (15.0, 1.00),
+                (30.0, 0.85),
+                (60.0, 0.60),
+                (90.0, 0.35),
+                (180.0, 0.10),
+                (365.0, 0.00),
+            ],
+        )
+    aging_pts = Decimal(str(12.0 * aging_factor))
+    speed_total_pts = _q2(blended_pts + aging_pts)
+
+    avg_closed_str = (
+        f"{fifo.weighted_avg_closure_days} gün"
+        if fifo.weighted_avg_closure_days is not None
+        else "kapanan borç yok"
+    )
+    speed_expl = (
+        f"Efektif borç eritme süresi: {fifo.blended_debt_days} gün "
+        f"(kapanan ort: {avg_closed_str}, en eski açık borç: {fifo.oldest_open_age_days} gün)."
+    )
+
+    # 2. Tahsilat / Borç Oranı (35 pts)
+    if fifo.total_debit > ZERO:
+        coll_ratio = min(Decimal("1.0"), fifo.total_credit / fifo.total_debit)
+    else:
+        coll_ratio = Decimal("1.0")
+    ratio_pts = _q2(coll_ratio * Decimal("35.0"))
+    ratio_expl = (
+        f"Toplam alacak / toplam borç oranı: %{stats.brut_borc_kapatma_orani} "
+        f"({fifo.total_credit:,.2f} / {fifo.total_debit:,.2f} {statement.currency})."
+    )
+
+    # 3. Ödeme Düzenliliği, Güncellik & Ödeme Gücü (20 pts = 6 + 7 + 7)
+    credit_events = stats.tahsilat_adedi + stats.iskonto_adedi + stats.alis_iade_fis_adedi
+    if fifo.open_debt_amount == ZERO and credit_events > 0:
+        freq_pts = Decimal("6.00")
+        recency_pts = Decimal("7.00")
+        power_pts = Decimal("7.00")
+        reg_expl = "Açık borç yok; tüm dönem borçları kapatılmış."
+    else:
+        freq_ratio = min(1.0, credit_events / max(1, debit_events))
+        freq_pts = Decimal(str(6.0 * freq_ratio))
+        if stats.son_tahsilattan_gecen_gun is None:
+            recency_factor = 0.0
+            recency_note = "hiç tahsilat kaydı yok"
+        else:
+            recency_factor = _piecewise_linear(
+                float(stats.son_tahsilattan_gecen_gun),
+                [
+                    (15.0, 1.00),
+                    (30.0, 0.80),
+                    (60.0, 0.47),
+                    (90.0, 0.20),
+                    (180.0, 0.00),
+                ],
             )
-    power_pts = _d(20.0 * power_factor)
+            recency_note = f"son tahsilattan {stats.son_tahsilattan_gecen_gun} gün geçmiş"
+        recency_pts = Decimal(str(7.0 * recency_factor))
 
+        if stats.ortalama_odeme_bakiye_orani is not None:
+            cov_float = float(stats.ortalama_odeme_bakiye_orani)
+            power_factor = _piecewise_linear(
+                cov_float,
+                [
+                    (5.0, 0.00),
+                    (15.0, 0.20),
+                    (30.0, 0.60),
+                    (50.0, 1.00),
+                ],
+            )
+            power_note = f"ödeme gücü ort. %{stats.ortalama_odeme_bakiye_orani}"
+        else:
+            power_factor = 0.0
+            power_note = "ödeme gücü hesaplanamadı"
+        # Scale payment power by recency so 180+ day dormant debtors don't get full marks from old payments
+        power_pts = Decimal(str(7.0 * power_factor * (0.35 + 0.65 * recency_factor)))
+        reg_expl = (
+            f"{credit_events} alacak / {debit_events} borç hareketi; "
+            f"{recency_note}; {power_note}."
+        )
+    regularity_pts = _q2(freq_pts + recency_pts + power_pts)
+
+    # 4. İşlem Hacmi & İlişki Derinliği (5 pts — intentionally low weight)
+    count_pts = min(2.5, (tx_count / 10.0) * 2.5)
+    vol = float(stats.satis_faturasi_tutari)
+    if vol >= 100000:
+        vol_pts = 2.5
+    elif vol >= 50000:
+        vol_pts = 2.0
+    elif vol >= 10000:
+        vol_pts = 1.5
+    elif vol > 0:
+        vol_pts = 1.0
+    else:
+        vol_pts = 0.0
+    volume_pts = _q2(Decimal(str(count_pts + vol_pts)))
+    volume_expl = (
+        f"{tx_count} işlem, {stats.satis_faturasi_tutari:,.2f} {statement.currency} satış hacmi "
+        "(skora etkisi %5 ile sınırlandırıldı)."
+    )
+
+    # Native 100-point breakdown (Credit limit is tracked separately and does not affect score)
     components = [
         ScoreComponent(
-            key="bakiye_eritme",
-            label="Bakiye Eritme Ortalaması",
-            weight_points=Decimal("50.00"),
-            earned_points=eritme_pts,
-            explanation=eritme_expl,
+            key="borc_eritme_hizi",
+            label="Borç Eritme Hızı ve Açık Bakiye Yaşı",
+            weight_points=Decimal("40.00"),
+            earned_points=speed_total_pts,
+            explanation=speed_expl,
         ),
         ScoreComponent(
-            key="borc_yuku",
-            label="Borç Yükü ve Tahsilat Oranı",
-            weight_points=Decimal("30.00"),
-            earned_points=load_pts,
-            explanation=load_expl,
+            key="tahsilat_orani",
+            label="Tahsilat / Borç Kapatma Oranı",
+            weight_points=Decimal("35.00"),
+            earned_points=ratio_pts,
+            explanation=ratio_expl,
         ),
         ScoreComponent(
-            key="odeme_gucu",
-            label="Ödeme Gücü",
+            key="odeme_duzenliligi",
+            label="Ödeme Düzenliliği, Güncellik ve Güç",
             weight_points=Decimal("20.00"),
-            earned_points=power_pts,
-            explanation=power_expl,
+            earned_points=regularity_pts,
+            explanation=reg_expl,
+        ),
+        ScoreComponent(
+            key="islem_hacmi",
+            label="İşlem Hacmi ve Çalışma Geçmişi",
+            weight_points=Decimal("5.00"),
+            earned_points=volume_pts,
+            explanation=volume_expl,
         ),
     ]
-    raw_100 = _q2(eritme_pts + load_pts + power_pts)
-    score_10 = _q2(raw_100 / Decimal("10"))
 
-    # Vade kuralı: puan, Riskli / Kara Liste kategorisiyle her zaman uyumlu olur.
-    if m.gecikme_durumu == "KARA_LISTE":
-        kara_tavan = _d(_piecewise_linear(eritme, KARA_LISTE_TAVAN_EGRISI))
-        if score_10 > kara_tavan:
-            score_10 = kara_tavan
+    raw_100 = _q2(speed_total_pts + ratio_pts + regularity_pts + volume_pts)
+
+    utilization_pct: Optional[Decimal] = None
+    if credit_limit is not None and credit_limit > ZERO:
+        open_bal = max(ZERO, fifo.net_balance)
+        utilization_pct = _q2((open_bal / credit_limit) * Decimal("100"))
+        util_float = float(utilization_pct)
+        if util_float > 100.0:
+            limit_status = "ASILDI"
+            warnings.append(
+                f"Kredi risk limiti aşıldı: %{utilization_pct} kullanım "
+                f"({open_bal:,.2f} / {credit_limit:,.2f} {statement.currency})."
+            )
+        elif util_float >= 80.0:
+            limit_status = "UYARI"
+            warnings.append(
+                f"Kredi risk limiti kritik seviyede: %{utilization_pct} kullanım."
+            )
+        else:
+            limit_status = "NORMAL"
+    else:
+        limit_status = "TANIMSIZ"
+
+    if (
+        fifo.net_balance > ZERO
+        and stats.ortalama_odeme_bakiye_orani is not None
+        and stats.ortalama_odeme_bakiye_orani < Decimal("30.00")
+    ):
+        cov_pct = float(stats.ortalama_odeme_bakiye_orani)
+        # Proportional penalty: 0 pts at 30%, up to 10 raw pts (1.00/10) at 0%
+        sinsi_penalty = _q2(Decimal(str(((30.0 - cov_pct) / 30.0) * 10.0)))
+        raw_100 = max(ZERO, _q2(raw_100 - sinsi_penalty))
         warnings.append(
-            f"Kara Liste: bakiye eritme ortalaması {eritme:.0f} gün ({KARA_LISTE_GUN}+ gün); "
-            f"puan en fazla {kara_tavan}."
+            f"Sinsi borçlanma eğilimi: Ödemeler ortalama %{stats.ortalama_odeme_bakiye_orani} "
+            f"bakiye kapatıyor (eşik: %30; -{sinsi_penalty / Decimal('10'):.2f} puan)."
         )
-    elif m.gecikme_durumu == "RISKLI":
-        if score_10 > RISKLI_TAVAN:
-            score_10 = RISKLI_TAVAN
-        warnings.append(
-            f"Riskli: bakiye eritme ortalaması {eritme:.0f} gün ({VADE_GUN} günlük vade aşıldı); "
-            f"puan en fazla {RISKLI_TAVAN}."
-        )
+
+    score_10 = _q2(raw_100 / Decimal("10.0"))
     score_10 = max(ZERO, min(Decimal("10.00"), score_10))
-    raw_100 = min(raw_100, _q2(score_10 * Decimal("10")))
 
     if score_10 >= Decimal("8.50"):
         grade = "A"
@@ -180,29 +265,6 @@ def compute_customer_score(
     else:
         grade = "E"
 
-    # Bilgi amaçlı veri miktarı etiketi — puanı etkilemez.
-    tx_count = len(statement.transactions)
-    data_confidence = "YETERSIZ" if tx_count < 3 else ("ORTA" if tx_count < 8 else "YUKSEK")
-
-    # Kredi risk limiti puanı etkilemez; yalnızca izlenir.
-    utilization_pct: Optional[Decimal] = None
-    if credit_limit is not None and credit_limit > ZERO:
-        open_bal = max(ZERO, m.net_bakiye)
-        utilization_pct = _q2((open_bal / credit_limit) * Decimal("100"))
-        if utilization_pct > Decimal("100"):
-            limit_status = "ASILDI"
-            warnings.append(
-                f"Kredi risk limiti aşıldı: %{utilization_pct} kullanım "
-                f"({open_bal:,.2f} / {credit_limit:,.2f} {cur})."
-            )
-        elif utilization_pct >= Decimal("80"):
-            limit_status = "UYARI"
-            warnings.append(f"Kredi risk limiti kritik seviyede: %{utilization_pct} kullanım.")
-        else:
-            limit_status = "NORMAL"
-    else:
-        limit_status = "TANIMSIZ"
-
     return ScoreResult(
         score_out_of_10=score_10,
         raw_score_out_of_100=raw_100,
@@ -213,5 +275,4 @@ def compute_customer_score(
         credit_limit_status=limit_status,
         components=components,
         warnings=warnings,
-        bakiye_metrikleri=m,
     )

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -79,9 +79,7 @@ def test_parse_and_reconcile_elektra_21():
     # Test with and without credit limits
     score_no_limit = compute_customer_score(st, fifo, stats, credit_limit=None)
     assert score_no_limit.credit_limit_status == "TANIMSIZ"
-    # Balance melts in ~48 days on average (collections only 75% of sales) -> Kara Liste.
-    assert score_no_limit.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
-    assert score_no_limit.risk_grade == "D"
+    assert score_no_limit.risk_grade == "B"
 
     score_warning = compute_customer_score(
         st, fifo, stats, credit_limit=Decimal("250000.00")
@@ -244,11 +242,8 @@ def test_parse_and_reconcile_tatar_oto_with_negative_balances():
     assert fifo.unapplied_credit == Decimal("0.00")
 
     score = compute_customer_score(st, fifo, stats)
-    # All-time balance-melting average is ~40 days: above the 35-day term -> Riskli (not Kara Liste).
-    m = score.bakiye_metrikleri
-    assert Decimal("35") < m.bakiye_eritme_gun < Decimal("45")
-    assert m.gecikme_durumu == "RISKLI"
-    assert score.score_out_of_10 <= Decimal("6.99")
+    assert score.risk_grade == "B"
+    assert score.score_out_of_10 > Decimal("7.50")
 
 
 def test_closing_negative_balance_advance_credit():
@@ -298,8 +293,7 @@ def test_closing_negative_balance_advance_credit():
     score = compute_customer_score(st, fifo, stats, credit_limit=Decimal("20000.00"))
     assert score.credit_limit_status == "NORMAL"
     assert score.credit_limit_utilization_pct == Decimal("0.00")
-    # One sale + one on-time payment is enough for a full score (no data-volume penalty).
-    assert score.score_out_of_10 == Decimal("10.00")
+    assert score.score_out_of_10 >= Decimal("9.00")
 
 
 def test_time_weighted_avg_debt_and_payment_frequency():
@@ -465,123 +459,3 @@ def test_sneaky_debt_and_post_payment_median():
 
     score = compute_customer_score(st, fifo, stats)
     assert any("Sinsi borçlanma eğilimi" in w for w in score.warnings)
-
-
-# ---------------------------------------------------------------------------
-# Puanlama v3 (bakiye bazlı)
-# ---------------------------------------------------------------------------
-
-
-def _tx(idx, d, debit="0", credit="0", category=None, title=None):
-    debit, credit = Decimal(debit), Decimal(credit)
-    is_debit = debit > 0
-    cat = category or (TransactionCategory.SATIS_FATURASI if is_debit else TransactionCategory.TAHSILAT)
-    return ParsedTransaction(
-        line_index=idx,
-        page_number=1,
-        tx_date=d,
-        title=title or ("Satış Faturası" if is_debit else "Müşteriden Tahsilat"),
-        raw_description=title or "",
-        category=cat,
-        debit=debit,
-        credit=credit,
-        running_balance=Decimal("0"),
-    )
-
-
-def _score(txs, as_of):
-    st = ParsedStatement(
-        customer_name="Test",
-        page_count=1,
-        source_hash="t",
-        transactions=txs,
-        reconciliation=ReconciliationReport(passed=True),
-    )
-    fifo = compute_fifo_analysis(txs, as_of_date=as_of)
-    stats = compute_statement_statistics(st, as_of_date=as_of)
-    return compute_customer_score(st, fifo, stats)
-
-
-def test_v3_single_sale_and_payment_can_score_ten():
-    txs = [_tx(1, date(2026, 11, 1), debit="5000"), _tx(2, date(2026, 11, 20), credit="5000")]
-    score = _score(txs, date(2026, 12, 20))
-    assert score.score_out_of_10 == Decimal("10.00")
-    assert score.risk_grade == "A"
-
-
-def test_v3_purchase_slip_counts_as_payment_but_discount_return_warranty_do_not():
-    fis = TransactionCategory.ALIS_IADE_FIS
-    txs = [
-        _tx(1, date(2026, 1, 1), debit="10000"),
-        _tx(2, date(2026, 1, 10), credit="4000", category=fis, title="Fiş / Fatura"),
-        _tx(3, date(2026, 1, 11), credit="500", category=TransactionCategory.ISKONTO, title="Müşteriden Tahsilat — iskonto"),
-        _tx(4, date(2026, 1, 12), credit="700", category=fis, title="Fiş / Fatura — Garantiye verilen ürün"),
-        _tx(5, date(2026, 1, 13), credit="300", category=fis, title="Fiş / Fatura — İade"),
-    ]
-    m = _score(txs, date(2026, 1, 20)).bakiye_metrikleri
-    assert m.gercek_tahsilat == Decimal("4000.00")
-    assert m.diger_alacak == Decimal("1500.00")
-    assert m.son_gercek_odeme_tarihi == date(2026, 1, 10)
-
-
-def test_v3_loyal_customer_with_payment_gaps_is_not_blacklisted():
-    # Buys monthly, pays the full month in one go ~25 days later, but once skips two months
-    # and then pays everything: a 60+ day gap without payment must not blacklist a customer
-    # whose debt melts quickly on average.
-    txs, i = [], 1
-    for m in range(1, 13):
-        txs.append(_tx(i, date(2025, m, 1), debit="10000")); i += 1
-        if m in (5, 6):
-            continue  # paid later, together with July
-        amount = "30000" if m == 7 else "10000"
-        txs.append(_tx(i, date(2025, m, 26), credit=amount)); i += 1
-    score = _score(txs, date(2025, 12, 31))
-    m = score.bakiye_metrikleri
-    assert m.bakiye_eritme_gun <= Decimal("35")
-    assert m.gecikme_durumu == "NORMAL"
-    assert score.risk_grade in ("A", "B")
-
-
-def test_v3_melting_over_35_days_is_risky_and_45_plus_is_blacklist():
-    def customer(pay_after_days):
-        txs, i = [], 1
-        for k in range(10):
-            d = date(2025, 1, 1) + timedelta(days=30 * k)
-            txs.append(_tx(i, d, debit="10000")); i += 1
-            txs.append(_tx(i, d + timedelta(days=pay_after_days), credit="10000")); i += 1
-        return _score(txs, date(2025, 1, 1) + timedelta(days=30 * 9 + pay_after_days + 1))
-
-    fast, slow, very_slow = customer(20), customer(40), customer(60)
-    assert fast.bakiye_metrikleri.gecikme_durumu == "NORMAL"
-    assert slow.bakiye_metrikleri.gecikme_durumu == "RISKLI"
-    assert slow.score_out_of_10 <= Decimal("6.99")
-    assert very_slow.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
-    assert very_slow.score_out_of_10 <= Decimal("4.99")
-    assert very_slow.risk_grade in ("D", "E")
-
-
-def test_v3_new_customer_without_payment_yet_is_not_blacklisted():
-    txs = [_tx(1, date(2026, 12, 10), debit="5000")]
-    m = _score(txs, date(2026, 12, 20)).bakiye_metrikleri
-    assert m.bakiye_eritme_gun == Decimal("11")
-    assert m.gecikme_durumu == "NORMAL"
-
-
-def test_v3_never_paying_customer_is_blacklisted():
-    txs = [_tx(1, date(2026, 1, 1), debit="5000"), _tx(2, date(2026, 1, 10), debit="5000")]
-    score = _score(txs, date(2026, 7, 20))
-    assert score.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
-    assert score.risk_grade == "E"
-
-
-def test_v3_growing_balance_is_penalized_even_with_recent_payments():
-    # Pays small amounts every 2 weeks while debt piles up: the balance melts far too slowly.
-    txs, i = [], 1
-    for k in range(12):
-        d = date(2026, 1, 1) + timedelta(days=14 * k)
-        txs.append(_tx(i, d, debit="20000")); i += 1
-        txs.append(_tx(i, d + timedelta(days=7), credit="4000")); i += 1
-    score = _score(txs, date(2026, 6, 25))
-    assert score.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
-    assert score.risk_grade in ("D", "E")
-    assert any("Sinsi borçlanma" in w for w in score.warnings)

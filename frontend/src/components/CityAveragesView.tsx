@@ -63,7 +63,7 @@ export function CityAveragesView({
         case 'receivable_desc':
           return b.total_open_receivable - a.total_open_receivable
         case 'days_asc':
-          return a.avg_bakiye_eritme_gun - b.avg_bakiye_eritme_gun
+          return a.avg_blended_debt_days - b.avg_blended_debt_days
         case 'name_asc':
           return collator.compare(a.city, b.city)
       }
@@ -118,7 +118,7 @@ export function CityAveragesView({
               <option value="score_desc">Ortalama Puan: Yüksek → Düşük</option>
               <option value="score_asc">Ortalama Puan: Düşük → Yüksek</option>
               <option value="receivable_desc">Açık Alacak: En Yüksek</option>
-              <option value="days_asc">Ort. Bakiye Eritme: En Hızlı</option>
+              <option value="days_asc">Ort. Eritme: En Hızlı</option>
               <option value="name_asc">Şehir Adı: A → Z</option>
             </select>
           </search>
@@ -211,10 +211,10 @@ export function CityAveragesView({
 
                   <div>
                     <span className="text-[10px] font-semibold uppercase text-neutral-500 block">
-                      Ort. Bakiye Eritme
+                      Ort. Eritme
                     </span>
                     <span className="font-bold text-neutral-900 text-sm mt-0.5 block">
-                      {ca.avg_bakiye_eritme_gun.toFixed(1)} gün
+                      {ca.avg_blended_debt_days.toFixed(1)} gün
                     </span>
                   </div>
 

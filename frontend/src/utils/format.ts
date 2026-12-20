@@ -1,10 +1,5 @@
 import type { CustomerSummary } from '../types'
 
-/** Herkes için vade: borçluyken bu kadar günü aşan ödemesizlik Riskli sayılır. */
-export const VADE_GUN = 35
-/** Borçluyken bu kadar gün ve üzeri ödemesizlik Kara Liste sayılır. */
-export const KARA_LISTE_GUN = 45
-
 export function formatMoney(
   value: number | string | null | undefined,
   currency = 'TRY'
@@ -203,58 +198,53 @@ export function isSneakyDebtCustomer(c: {
 }
 
 export interface CustomerLaneInfo {
-  primaryLane: 'Kara Liste' | 'Riskli' | 'Borçlu' | 'Temiz / Avans'
+  primaryLane: 'Kara Liste' | 'Geciken' | 'Riskli' | 'Borçlu' | 'Temiz / Avans'
   laneBadgeClass: string
   laneReasons: string[]
   scoreExplanation: string
 }
 
-/** Kara Liste: risk sınıfı D/E veya bakiye eritme ortalaması 45+ gün. */
-export function isBlacklistedSummary(c: CustomerSummary): boolean {
-  if (c.is_archived) return false
-  return c.risk_grade === 'D' || c.risk_grade === 'E' || c.gecikme_durumu === 'KARA_LISTE'
-}
-
-/**
- * Riskli: Kara Listede olmayan; puanı 5,00–6,99, bakiye eritme ortalaması 36–44 gün
- * veya Erimeyen Borçlanma rozetli müşteriler. Kara Listedekiler burada gösterilmez.
- */
-export function isRiskySummary(c: CustomerSummary): boolean {
-  if (c.is_archived || isBlacklistedSummary(c)) return false
-  return (
-    (c.score_out_of_10 >= 5 && c.score_out_of_10 < 7) ||
-    c.gecikme_durumu === 'RISKLI' ||
-    isSneakyDebtCustomer(c)
-  )
-}
-
-export function formatEritme(c: { bakiye_eritme_gun: number | null }): string {
-  return c.bakiye_eritme_gun !== null ? `${c.bakiye_eritme_gun.toFixed(0)}g` : '—'
-}
-
 export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
-  const eritme = formatEritme(c)
-  const isBlk = isBlacklistedSummary(c)
-  const isRisky = isRiskySummary(c)
-  const isEritmeRiskli = !c.is_archived && c.gecikme_durumu === 'RISKLI'
+  const isBlk = !c.is_archived && (c.risk_grade === 'D' || c.risk_grade === 'E')
+  const isDelayed =
+    !c.is_archived &&
+    c.net_balance > 0 &&
+    c.son_odemeden_gecen_gun !== null &&
+    c.son_odemeden_gecen_gun > 35
   const isLowC = !c.is_archived && c.score_out_of_10 >= 5 && c.score_out_of_10 < 7
-  const isSneaky = !c.is_archived && isSneakyDebtCustomer(c)
+  const isSlowPay =
+    !c.is_archived &&
+    c.ortalama_odeme_sikligi_gun !== null &&
+    c.ortalama_odeme_sikligi_gun !== undefined &&
+    c.ortalama_odeme_sikligi_gun > 35
+  const isAbDelayWatch =
+    !c.is_archived &&
+    c.score_out_of_10 >= 7 &&
+    c.net_balance > 0 &&
+    c.oldest_open_age_days > 35
+  const isSneaky = isSneakyDebtCustomer(c)
 
   const laneReasons: string[] = []
-  if (c.gecikme_durumu === 'KARA_LISTE' && !c.is_archived) {
-    laneReasons.push(`Bakiye eritme ortalaması ${eritme} (${KARA_LISTE_GUN}+ gün) — Kara Liste`)
-  } else if (isBlk) {
+  if (isBlk) {
     laneReasons.push(`Sınıf ${c.risk_grade} (${c.score_out_of_10.toFixed(2)}/10) olduğu için Kara Liste`)
   }
-  if (isEritmeRiskli) {
-    laneReasons.push(`Bakiye eritme ortalaması ${eritme} (${VADE_GUN} günlük vade aşıldı) — Riskli`)
+  if (isDelayed) {
+    laneReasons.push(`Son ödemeden ${c.son_odemeden_gecen_gun} gün (>35g) geçtiği için Geciken`)
   }
-  if (isLowC && !isEritmeRiskli && !isBlk) {
+  if (isLowC) {
     laneReasons.push(`Puanı ${c.score_out_of_10.toFixed(2)} (5,00–6,99) olduğu için Riskli`)
+  }
+  if (isSlowPay) {
+    laneReasons.push(
+      `Ödeme ortalaması ${c.ortalama_odeme_sikligi_gun!.toFixed(1)} günde bir (>35g) olduğu için Riskli`
+    )
+  }
+  if (isAbDelayWatch && !isDelayed) {
+    laneReasons.push(`Açık faturası ${c.oldest_open_age_days} gün (>35g) beklediği için Riskli Takip`)
   }
   if (isSneaky) {
     laneReasons.push(
-      `Ödeme gücü %${c.ortalama_odeme_bakiye_orani!.toFixed(1)} (<%30) — Erimeyen Borçlanma${isBlk ? '' : ' (Riskli)'}`
+      `Ödeme gücü %${c.ortalama_odeme_bakiye_orani!.toFixed(1)} (<%30) — Erimeyen Borçlanma`
     )
   }
 
@@ -263,20 +253,26 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   if (isBlk) {
     primaryLane = 'Kara Liste'
     laneBadgeClass = 'bg-red-100 text-[#e60000] border-red-300'
-  } else if (isRisky) {
+  } else if (isDelayed) {
+    primaryLane = 'Geciken'
+    laneBadgeClass = 'bg-orange-100 text-orange-900 border-orange-300'
+  } else if (isLowC || isSlowPay || isAbDelayWatch) {
     primaryLane = 'Riskli'
     laneBadgeClass = 'bg-amber-100 text-amber-900 border-amber-300'
   } else if (c.net_balance > 0) {
     primaryLane = 'Borçlu'
     laneBadgeClass = 'bg-neutral-100 text-neutral-800 border-neutral-300'
-    laneReasons.push('Açık bakiyesi var ancak risk eşiği aşılmamış')
+    laneReasons.push('Açık bakiyesi var ancak gecikme veya risk eşiği aşılmamış')
   } else {
     primaryLane = 'Temiz / Avans'
     laneBadgeClass = 'bg-emerald-100 text-emerald-900 border-emerald-300'
     laneReasons.push(c.net_balance < 0 ? 'Avans bakiyeli, risk kriteri yok' : 'Borç kapalı, risk kriteri yok')
   }
 
-  const scoreExplanation = `Not ${c.score_out_of_10.toFixed(2)} (${c.risk_grade}): Bakiye eritme ortalaması ${eritme}, tahsilat oranı %${c.tahsilat_orani.toFixed(1)}${c.net_balance > 0 ? '' : ', açık borç yok'}.`
+  const scoreExplanation =
+    c.net_balance <= 0
+      ? `Not ${c.score_out_of_10.toFixed(2)} (${c.risk_grade}): Açık borç yok, kapatma %${c.brut_borc_kapatma_orani.toFixed(1)}, eritme ${c.blended_debt_days.toFixed(1)}g.`
+      : `Not ${c.score_out_of_10.toFixed(2)} (${c.risk_grade}): Eritme ${c.blended_debt_days.toFixed(1)}g, kapatma %${c.brut_borc_kapatma_orani.toFixed(1)}, en eski açık borç ${c.oldest_open_age_days}g.`
 
   return {
     primaryLane,

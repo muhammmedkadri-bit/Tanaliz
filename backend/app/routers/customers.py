@@ -49,10 +49,6 @@ class BulkActionRequest(BaseModel):
     action: Literal["archive", "unarchive", "delete"]
 
 
-def _f(val) -> Optional[float]:
-    return float(val) if val is not None else None
-
-
 def _format_summary_dict(
     customer: Customer,
     statement,
@@ -60,7 +56,6 @@ def _format_summary_dict(
     stats,
     score,
 ) -> dict:
-    m = score.bakiye_metrikleri
     return {
         "id": customer.id,
         "name": customer.name,
@@ -106,18 +101,6 @@ def _format_summary_dict(
             else None
         ),
         "odeme_gun_sayisi": stats.odeme_gun_sayisi,
-        # v3 bakiye bazlı metrikler (tüm zamanlar)
-        "ortalama_tahsil_suresi_gun": _f(m.ortalama_tahsil_suresi_gun) if m else None,
-        "bakiye_eritme_gun": _f(m.bakiye_eritme_gun) if m else None,
-        "son_gercek_odemeden_gecen_gun": m.son_odemeden_gecen_gun if m else None,
-        "gecikme_durumu": m.gecikme_durumu if m else "NORMAL",
-        "gercek_tahsilat_tutari": _f(m.gercek_tahsilat) if m else 0.0,
-        "tahsilat_orani": _f(m.tahsilat_orani) if m else 0.0,
-        "borc_yuku_ay": _f(m.borc_yuku_ay) if m else None,
-        "odeme_gucu_orani": _f(m.odeme_gucu_orani) if m else None,
-        "son_gercek_odeme_tarihi": (
-            m.son_gercek_odeme_tarihi.isoformat() if m and m.son_gercek_odeme_tarihi else None
-        ),
         "score_out_of_10": float(score.score_out_of_10),
         "risk_grade": score.risk_grade,
         "data_confidence": score.data_confidence,
@@ -150,8 +133,7 @@ def _compute_city_averages(summaries: list[dict]) -> list[dict]:
     for city_name, items in grouped.items():
         cnt = len(items)
         avg_score = round(sum(x["score_out_of_10"] for x in items) / cnt, 2)
-        dso_vals = [x["bakiye_eritme_gun"] for x in items if x["bakiye_eritme_gun"] is not None]
-        avg_days = round(sum(dso_vals) / len(dso_vals), 1) if dso_vals else 0.0
+        avg_days = round(sum(x["blended_debt_days"] for x in items) / cnt, 1)
         total_open = round(sum(x["open_debt_amount"] for x in items), 2)
         total_sales = round(sum(x["satis_faturasi_tutari"] for x in items), 2)
         total_paid = round(sum(x["toplam_odenen"] for x in items), 2)
@@ -160,7 +142,7 @@ def _compute_city_averages(summaries: list[dict]) -> list[dict]:
                 "city": city_name,
                 "customer_count": cnt,
                 "avg_score_out_of_10": avg_score,
-                "avg_bakiye_eritme_gun": avg_days,
+                "avg_blended_debt_days": avg_days,
                 "total_open_receivable": total_open,
                 "total_sales": total_sales,
                 "total_paid": total_paid,
@@ -325,8 +307,8 @@ def get_customer_detail(
                     / len(peer_summaries),
                     2,
                 ),
-                "avg_bakiye_eritme_gun": round(
-                    sum(x["bakiye_eritme_gun"] or 0 for x in peer_summaries)
+                "avg_blended_debt_days": round(
+                    sum(x["blended_debt_days"] for x in peer_summaries)
                     / len(peer_summaries),
                     1,
                 ),

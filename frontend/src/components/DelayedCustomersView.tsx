@@ -12,19 +12,17 @@ import {
   formatMoney,
   gradeBadgeClass,
   isSneakyDebtCustomer,
-  KARA_LISTE_GUN,
-  VADE_GUN,
 } from '../utils/format'
+import { BLACKLIST_CRITICAL_OVERDUE_DAYS } from './BlacklistView'
 
-export const DELAYED_MIN_DAYS = VADE_GUN
+export const DELAYED_MIN_DAYS = 35
 
-/** Açık bakiyesi olan ve son gerçek ödemesinin üzerinden 35 günden fazla geçen müşteriler (bilgi amaçlı). */
 export function isDelayedCustomer(c: CustomerSummary): boolean {
   if (c.is_archived) return false
   return (
     c.net_balance > 0 &&
-    c.son_gercek_odemeden_gecen_gun !== null &&
-    c.son_gercek_odemeden_gecen_gun > DELAYED_MIN_DAYS
+    c.son_odemeden_gecen_gun !== null &&
+    c.son_odemeden_gecen_gun > DELAYED_MIN_DAYS
   )
 }
 
@@ -33,7 +31,7 @@ interface DelayedCustomersViewProps {
   onSelectCustomer: (customerId: number) => void
 }
 
-type DelayTierFilter = 'ALL' | 'RISKLI_36_44' | 'KARA_45_PLUS'
+type DelayTierFilter = 'ALL' | 'WATCH_36_60' | 'CRITICAL_60_PLUS'
 type DelaySort = 'overdue_desc' | 'balance_desc' | 'score_asc' | 'name_asc'
 
 export function DelayedCustomersView({
@@ -49,10 +47,10 @@ export function DelayedCustomersView({
 
   const delayedAll = customers.filter(isDelayedCustomer)
   const watchCount = delayedAll.filter(
-    (c) => (c.son_gercek_odemeden_gecen_gun ?? 0) < KARA_LISTE_GUN
+    (c) => (c.son_odemeden_gecen_gun ?? 0) <= BLACKLIST_CRITICAL_OVERDUE_DAYS
   ).length
   const criticalCount = delayedAll.filter(
-    (c) => (c.son_gercek_odemeden_gecen_gun ?? 0) >= KARA_LISTE_GUN
+    (c) => (c.son_odemeden_gecen_gun ?? 0) > BLACKLIST_CRITICAL_OVERDUE_DAYS
   ).length
 
   const totalDelayedBalance = delayedAll.reduce(
@@ -66,13 +64,13 @@ export function DelayedCustomersView({
 
   const filtered = delayedAll
     .filter((c) => {
-      const days = c.son_gercek_odemeden_gecen_gun ?? 0
-      if (tierFilter === 'RISKLI_36_44' && days >= KARA_LISTE_GUN) {
+      const days = c.son_odemeden_gecen_gun ?? 0
+      if (tierFilter === 'WATCH_36_60' && days > BLACKLIST_CRITICAL_OVERDUE_DAYS) {
         return false
       }
       if (
-        tierFilter === 'KARA_45_PLUS' &&
-        days < KARA_LISTE_GUN
+        tierFilter === 'CRITICAL_60_PLUS' &&
+        days <= BLACKLIST_CRITICAL_OVERDUE_DAYS
       ) {
         return false
       }
@@ -94,7 +92,7 @@ export function DelayedCustomersView({
     .sort((a, b) => {
       switch (sortBy) {
         case 'overdue_desc':
-          return (b.son_gercek_odemeden_gecen_gun ?? -1) - (a.son_gercek_odemeden_gecen_gun ?? -1)
+          return (b.son_odemeden_gecen_gun ?? -1) - (a.son_odemeden_gecen_gun ?? -1)
         case 'balance_desc':
           return b.net_balance - a.net_balance
         case 'score_asc':
@@ -138,12 +136,12 @@ export function DelayedCustomersView({
             [
               { id: 'ALL', label: `Tümü (${delayedAll.length})` },
               {
-                id: 'RISKLI_36_44',
-                label: `36–44 Gün Takip (${watchCount})`,
+                id: 'WATCH_36_60',
+                label: `36–60 Gün Takip (${watchCount})`,
               },
               {
-                id: 'KARA_45_PLUS',
-                label: `45+ Gün Kritik (${criticalCount})`,
+                id: 'CRITICAL_60_PLUS',
+                label: `60+ Gün Kritik (${criticalCount})`,
               },
             ] as { id: DelayTierFilter; label: string }[]
           ).map((tab) => (
@@ -233,8 +231,8 @@ export function DelayedCustomersView({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((c) => {
-            const days = c.son_gercek_odemeden_gecen_gun ?? 0
-            const isCritical = days >= KARA_LISTE_GUN
+            const days = c.son_odemeden_gecen_gun ?? 0
+            const isCritical = days > BLACKLIST_CRITICAL_OVERDUE_DAYS
             const isSneaky = isSneakyDebtCustomer(c)
             return (
               <article
@@ -330,7 +328,7 @@ export function DelayedCustomersView({
                         Son Ödeme
                       </span>
                       <span className="font-medium text-neutral-800 mt-0.5 block">
-                        {formatDateTr(c.son_gercek_odeme_tarihi)}
+                        {formatDateTr(c.son_odeme_tarihi)}
                       </span>
                     </div>
                     <div>
@@ -352,7 +350,7 @@ export function DelayedCustomersView({
 
                 <div className="relative z-10 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-xs tabular-nums">
                   <span className="text-[11px] font-bold text-neutral-700">
-                    {isCritical ? `Kritik (${KARA_LISTE_GUN}+g)` : `Takip (36–${KARA_LISTE_GUN - 1}g)`}
+                    {isCritical ? 'Kritik Gecikme (60+g)' : 'Yakın Takip (36–60g)'}
                   </span>
                   <span className="text-xs font-semibold text-[#e60000] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
                     Detay <ArrowRight className="w-3.5 h-3.5" />

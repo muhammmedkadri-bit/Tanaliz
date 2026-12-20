@@ -41,16 +41,6 @@ export interface CustomerSummary {
   ortalama_odeme_sikligi_gun?: number | null
   ortalama_odeme_bakiye_orani?: number | null
   odeme_gun_sayisi?: number
-  // v3 bakiye bazlı metrikler (tüm zamanlar)
-  ortalama_tahsil_suresi_gun: number | null
-  bakiye_eritme_gun: number | null
-  son_gercek_odemeden_gecen_gun: number | null
-  gecikme_durumu: 'NORMAL' | 'RISKLI' | 'KARA_LISTE'
-  gercek_tahsilat_tutari: number
-  tahsilat_orani: number
-  borc_yuku_ay: number | null
-  odeme_gucu_orani: number | null
-  son_gercek_odeme_tarihi: string | null
   score_out_of_10: number
   risk_grade: 'A' | 'B' | 'C' | 'D' | 'E'
   data_confidence: 'YETERSIZ' | 'ORTA' | 'YUKSEK'
@@ -63,7 +53,7 @@ export interface CityAverage {
   city: string
   customer_count: number
   avg_score_out_of_10: number
-  avg_bakiye_eritme_gun: number
+  avg_blended_debt_days: number
   total_open_receivable: number
   total_sales: number
   total_paid?: number
@@ -101,26 +91,7 @@ export interface ScoreComponent {
   explanation: string
 }
 
-export interface BalanceMetrics {
-  toplam_borc: string
-  gercek_tahsilat: string
-  diger_alacak: string
-  tahsilat_orani: string
-  net_bakiye: string
-  ortalama_bakiye: string
-  gunluk_ortalama_satis: string
-  gunluk_ortalama_tahsilat: string
-  ortalama_tahsil_suresi_gun: string | null
-  bakiye_eritme_gun: string | null
-  borc_yuku_ay: string | null
-  son_gercek_odeme_tarihi: string | null
-  son_odemeden_gecen_gun: number | null
-  odeme_gucu_orani: string | null
-  gecikme_durumu: 'NORMAL' | 'RISKLI' | 'KARA_LISTE'
-}
-
 export interface ScoreResult {
-  bakiye_metrikleri?: BalanceMetrics | null
   score_out_of_10: string
   raw_score_out_of_100: string
   risk_grade: 'A' | 'B' | 'C' | 'D' | 'E'
