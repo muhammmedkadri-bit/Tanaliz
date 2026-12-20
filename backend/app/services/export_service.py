@@ -65,8 +65,9 @@ def build_customer_excel_bytes(
         ("Ortalama Bakiye (tüm zamanlar)", float(m.ortalama_bakiye) if m else 0),
         ("Ortalama Tahsil Süresi (gün)", float(m.ortalama_tahsil_suresi_gun) if m and m.ortalama_tahsil_suresi_gun is not None else "-"),
         ("Borç Yükü (aylık satış katı)", float(m.borc_yuku_ay) if m and m.borc_yuku_ay is not None else "-"),
-        ("Ödemesiz Borçlu Gün", m.odemesiz_borclu_gun if m else 0),
-        ("Gecikme Durumu", m.gecikme_durumu if m else "-"),
+        ("Bakiye Eritme Ortalaması (gün)", float(m.bakiye_eritme_gun) if m and m.bakiye_eritme_gun is not None else "-"),
+        ("Son Ödemeden Geçen Gün", m.son_odemeden_gecen_gun if m and m.son_odemeden_gecen_gun is not None else "-"),
+        ("Risk Durumu (eritme bazlı)", m.gecikme_durumu if m else "-"),
     ]
     for label, val in rows_summary:
         ws1.append([label, val])
@@ -187,9 +188,9 @@ def build_customer_report_pdf_bytes(
     )
     bm = score.bakiye_metrikleri
     if bm is not None and bm.son_gercek_odeme_tarihi is not None:
-        last_payment_str = f"{_fmt_tr_date(bm.son_gercek_odeme_tarihi)}"
-        if bm.odemesiz_borclu_gun > 0:
-            last_payment_str += f" (borçluyken {bm.odemesiz_borclu_gun} gündür ödemesiz)"
+        last_payment_str = (
+            f"{_fmt_tr_date(bm.son_gercek_odeme_tarihi)} ({bm.son_odemeden_gecen_gun} gün önce)"
+        )
     else:
         last_payment_str = "Ödeme kaydı yok"
 

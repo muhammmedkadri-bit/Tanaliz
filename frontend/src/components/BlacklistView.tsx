@@ -12,14 +12,15 @@ import {
   formatMoney,
   getCustomerLaneAndReason,
   gradeBadgeClass,
+  formatEritme,
+  isBlacklistedSummary,
   isSneakyDebtCustomer,
   KARA_LISTE_GUN,
   VADE_GUN,
 } from '../utils/format'
 
 export function isBlacklistedCustomer(c: CustomerSummary): boolean {
-  if (c.is_archived) return false
-  return c.risk_grade === 'D' || c.risk_grade === 'E' || c.gecikme_durumu === 'KARA_LISTE'
+  return isBlacklistedSummary(c)
 }
 
 interface BlacklistViewProps {
@@ -77,7 +78,7 @@ export function BlacklistView({
         case 'score_asc':
           return a.score_out_of_10 - b.score_out_of_10
         case 'overdue_desc':
-          return b.odemesiz_borclu_gun - a.odemesiz_borclu_gun
+          return (b.son_gercek_odemeden_gecen_gun ?? -1) - (a.son_gercek_odemeden_gecen_gun ?? -1)
         case 'balance_desc':
           return b.net_balance - a.net_balance
         case 'name_asc':
@@ -97,7 +98,7 @@ export function BlacklistView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Borçluyken <strong>{KARA_LISTE_GUN}+ gün</strong> ödeme yapmayan veya risk sınıfı{' '}
+            Bakiye eritme ortalaması <strong>{KARA_LISTE_GUN}+ gün</strong> olan veya risk sınıfı{' '}
             <strong>D (3,00–4,99)</strong> ya da <strong>E (&lt;3,00)</strong> olan aktif müşteriler
             kara listeye alınır.
           </p>
@@ -186,7 +187,7 @@ export function BlacklistView({
           <Ban className="w-8 h-8 text-emerald-600 mx-auto" />
           <h2 className="text-sm font-bold text-neutral-900">Kara listede müşteri yok</h2>
           <p className="text-xs text-neutral-500">
-            Şu anda Sınıf D/E veya borçluyken {KARA_LISTE_GUN}+ gün ödemesiz aktif cari bulunmuyor.
+            Şu anda Sınıf D/E veya bakiye eritme ortalaması {KARA_LISTE_GUN}+ gün olan aktif cari bulunmuyor.
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -211,7 +212,8 @@ export function BlacklistView({
           {filtered.map((c) => {
             const overdue40 =
               c.net_balance > 0 &&
-              c.odemesiz_borclu_gun > VADE_GUN
+              c.son_gercek_odemeden_gecen_gun !== null &&
+              c.son_gercek_odemeden_gecen_gun > VADE_GUN
             const laneInfo = getCustomerLaneAndReason(c)
             return (
               <article
@@ -257,7 +259,7 @@ export function BlacklistView({
                     {overdue40 && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[#e60000]">
                         <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                        {c.odemesiz_borclu_gun}g Ödeme Yok
+                        {c.son_gercek_odemeden_gecen_gun}g Ödeme Yok
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
@@ -304,7 +306,7 @@ export function BlacklistView({
                     </div>
                     <div>
                       <span className="text-[10px] font-bold uppercase text-neutral-900 block">
-                        Ödemesiz Gün
+                        Geçen Gün
                       </span>
                       <div className="mt-0.5 inline-flex items-center gap-1">
                         <span
@@ -314,8 +316,8 @@ export function BlacklistView({
                               : 'font-bold text-neutral-900'
                           }
                         >
-                          {c.odemesiz_borclu_gun !== null
-                            ? `${c.odemesiz_borclu_gun} gün`
+                          {c.son_gercek_odemeden_gecen_gun !== null
+                            ? `${c.son_gercek_odemeden_gecen_gun} gün`
                             : '-'}
                         </span>
                         {overdue40 && (
@@ -341,7 +343,7 @@ export function BlacklistView({
 
                 <div className="relative z-10 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-xs tabular-nums">
                   <span className="text-[11px] font-bold text-neutral-900">
-                    Tahsil: {c.ortalama_tahsil_suresi_gun !== null ? `${c.ortalama_tahsil_suresi_gun.toFixed(0)}g` : '—'}
+                    Eritme: {formatEritme(c)}
                   </span>
                   <span className="text-xs font-semibold text-[#e60000] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
                     Detay <ArrowRight className="w-3.5 h-3.5" />

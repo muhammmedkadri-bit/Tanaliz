@@ -19,17 +19,16 @@ Puan, faturaları ödemelerle eşleştiren FIFO yerine **cari hesabın tüm zama
 
 | Bileşen | Puan | Ölçtüğü şey |
 |---|---|---|
-| Ortalama Tahsil Süresi | 35 | Tüm zamanlar ortalama bakiye ÷ günlük ortalama satış (≤35 gün tam puan). |
-| Ödemesiz Borçlu Gün | 30 | Borçluyken son gerçek ödemeden (veya borcun başladığı günden) bu yana geçen gün. |
-| Borç Yükü ve Tahsilat Oranı | 20 | Bugünkü bakiye ÷ aylık ortalama satış (≤1,15 ay ≈ 35 gün tam puan). |
-| Ödeme Gücü | 15 | Ödemelerin, ödeme anındaki bakiyenin ortalama ne kadarını kapattığı. |
+| Bakiye Eritme Ortalaması | 50 | Tüm zamanlar ortalama bakiye ÷ günlük ortalama gerçek tahsilat: borç, müşterinin ödeme hızıyla ortalama kaç günde eriyor (≤35 gün tam puan). |
+| Borç Yükü ve Tahsilat Oranı | 30 | Bugünkü bakiye ÷ aylık ortalama satış (≤1,15 ay ≈ 35 gün tam puan). |
+| Ödeme Gücü | 20 | Ödemelerin, ödeme anındaki bakiyenin ortalama ne kadarını kapattığı. |
 
-**Vade kuralı (herkes için 35 gün):**
-- Borçluyken **35 günü aşan** ödemesizlik → **Riskli**, puan en fazla **6,99**.
-- **45 gün ve üzeri** → **Kara Liste**, puan en fazla **4,99**; tavan 90 günde 2,99'a, 180 günde 0,99'a iner.
-- Sayacı yalnızca **anlamlı ödeme** sıfırlar: ödeme anındaki bakiyenin en az **%20**'si. Daha küçük ödemeler birikir ve toplamı %20'ye ulaştığı gün sayılır; büyük borca sembolik ödeme yaparak kategoriden kaçılamaz.
+**Kategoriler (vade herkes için 35 gün):**
+- **Kara Liste:** bakiye eritme ortalaması **45 gün ve üzeri** veya risk sınıfı D/E. Puan en fazla **4,99**; tavan 90 günde 2,99'a, 180 günde 0,99'a iner.
+- **Riskli:** Kara Listede olmayan ve bakiye eritme ortalaması **36–44 gün** olan (puan en fazla 6,99), puanı 5,00–6,99 olan veya **Erimeyen Borçlanma** rozetli müşteriler. Kara Listedeki müşteriler Riskli sayfasında gösterilmez.
+- **Geciken Müşteriler** sayfası bilgi amaçlıdır: açık bakiyesi olup son ödemesinin üzerinden 35 günden fazla geçenleri listeler, kategoriyi etkilemez.
 
-Az hareketli müşteri cezalandırılmaz: bir alış ve zamanında bir ödeme 10 puan alabilir.
+Ödemeler arasında boşluk bırakan ama borcunu ortalamada hızlı eriten sadık müşteri cezalandırılmaz. Az hareketli müşteri de cezalandırılmaz: bir alış ve zamanında bir ödeme 10 puan alabilir.
 
 **Notlar:** A ≥ 8,50 · B ≥ 7,00 · C ≥ 5,00 · D ≥ 3,00 · E < 3,00.
 

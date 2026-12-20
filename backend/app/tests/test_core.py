@@ -79,7 +79,9 @@ def test_parse_and_reconcile_elektra_21():
     # Test with and without credit limits
     score_no_limit = compute_customer_score(st, fifo, stats, credit_limit=None)
     assert score_no_limit.credit_limit_status == "TANIMSIZ"
-    assert score_no_limit.risk_grade == "B"
+    # Balance melts in ~48 days on average (collections only 75% of sales) -> Kara Liste.
+    assert score_no_limit.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
+    assert score_no_limit.risk_grade == "D"
 
     score_warning = compute_customer_score(
         st, fifo, stats, credit_limit=Decimal("250000.00")
@@ -242,10 +244,11 @@ def test_parse_and_reconcile_tatar_oto_with_negative_balances():
     assert fifo.unapplied_credit == Decimal("0.00")
 
     score = compute_customer_score(st, fifo, stats)
-    # Last real payment (purchase slip) was 46 days before the statement date -> Kara Liste.
-    assert score.bakiye_metrikleri.odemesiz_borclu_gun == 46
-    assert score.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
-    assert score.risk_grade == "D"
+    # All-time balance-melting average is ~40 days: above the 35-day term -> Riskli (not Kara Liste).
+    m = score.bakiye_metrikleri
+    assert Decimal("35") < m.bakiye_eritme_gun < Decimal("45")
+    assert m.gecikme_durumu == "RISKLI"
+    assert score.score_out_of_10 <= Decimal("6.99")
 
 
 def test_closing_negative_balance_advance_credit():
@@ -521,42 +524,58 @@ def test_v3_purchase_slip_counts_as_payment_but_discount_return_warranty_do_not(
     assert m.son_gercek_odeme_tarihi == date(2026, 1, 10)
 
 
-def test_v3_more_than_35_days_without_payment_is_risky():
-    txs = [_tx(1, date(2026, 1, 1), debit="10000"), _tx(2, date(2026, 1, 20), credit="5000")]
-    score = _score(txs, date(2026, 1, 20) + timedelta(days=40))
-    assert score.bakiye_metrikleri.odemesiz_borclu_gun == 40
-    assert score.bakiye_metrikleri.gecikme_durumu == "RISKLI"
-    assert score.score_out_of_10 <= Decimal("6.99")
+def test_v3_loyal_customer_with_payment_gaps_is_not_blacklisted():
+    # Buys monthly, pays the full month in one go ~25 days later, but once skips two months
+    # and then pays everything: a 60+ day gap without payment must not blacklist a customer
+    # whose debt melts quickly on average.
+    txs, i = [], 1
+    for m in range(1, 13):
+        txs.append(_tx(i, date(2025, m, 1), debit="10000")); i += 1
+        if m in (5, 6):
+            continue  # paid later, together with July
+        amount = "30000" if m == 7 else "10000"
+        txs.append(_tx(i, date(2025, m, 26), credit=amount)); i += 1
+    score = _score(txs, date(2025, 12, 31))
+    m = score.bakiye_metrikleri
+    assert m.bakiye_eritme_gun <= Decimal("35")
+    assert m.gecikme_durumu == "NORMAL"
+    assert score.risk_grade in ("A", "B")
 
 
-def test_v3_45_days_or_more_is_blacklist_and_cap_tightens_over_time():
-    txs = [_tx(1, date(2026, 1, 1), debit="10000"), _tx(2, date(2026, 1, 20), credit="9000")]
-    at45 = _score(txs, date(2026, 1, 20) + timedelta(days=45))
-    at35 = _score(txs, date(2026, 1, 20) + timedelta(days=35))
-    at133 = _score(txs, date(2026, 1, 20) + timedelta(days=133))
-    assert at35.bakiye_metrikleri.gecikme_durumu == "NORMAL"
-    assert at45.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
-    assert at45.score_out_of_10 <= Decimal("4.99")
-    assert at45.risk_grade in ("D", "E")
-    assert at133.score_out_of_10 < Decimal("3.00")
-    assert at133.risk_grade == "E"
+def test_v3_melting_over_35_days_is_risky_and_45_plus_is_blacklist():
+    def customer(pay_after_days):
+        txs, i = [], 1
+        for k in range(10):
+            d = date(2025, 1, 1) + timedelta(days=30 * k)
+            txs.append(_tx(i, d, debit="10000")); i += 1
+            txs.append(_tx(i, d + timedelta(days=pay_after_days), credit="10000")); i += 1
+        return _score(txs, date(2025, 1, 1) + timedelta(days=30 * 9 + pay_after_days + 1))
+
+    fast, slow, very_slow = customer(20), customer(40), customer(60)
+    assert fast.bakiye_metrikleri.gecikme_durumu == "NORMAL"
+    assert slow.bakiye_metrikleri.gecikme_durumu == "RISKLI"
+    assert slow.score_out_of_10 <= Decimal("6.99")
+    assert very_slow.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
+    assert very_slow.score_out_of_10 <= Decimal("4.99")
+    assert very_slow.risk_grade in ("D", "E")
 
 
-def test_v3_new_debt_after_closed_balance_counts_from_debt_start():
-    # Balance was closed 60 days ago; a new invoice 5 days ago must not look 60 days overdue.
-    txs = [
-        _tx(1, date(2026, 8, 1), debit="5000"),
-        _tx(2, date(2026, 8, 20), credit="5000"),
-        _tx(3, date(2026, 10, 14), debit="5000"),
-    ]
-    m = _score(txs, date(2026, 10, 19)).bakiye_metrikleri
-    assert m.odemesiz_borclu_gun == 5
+def test_v3_new_customer_without_payment_yet_is_not_blacklisted():
+    txs = [_tx(1, date(2026, 12, 10), debit="5000")]
+    m = _score(txs, date(2026, 12, 20)).bakiye_metrikleri
+    assert m.bakiye_eritme_gun == Decimal("11")
     assert m.gecikme_durumu == "NORMAL"
 
 
+def test_v3_never_paying_customer_is_blacklisted():
+    txs = [_tx(1, date(2026, 1, 1), debit="5000"), _tx(2, date(2026, 1, 10), debit="5000")]
+    score = _score(txs, date(2026, 7, 20))
+    assert score.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
+    assert score.risk_grade == "E"
+
+
 def test_v3_growing_balance_is_penalized_even_with_recent_payments():
-    # Pays small amounts every 2 weeks while debt piles up: the payments shrink below 20% of
-    # the balance, so they stop resetting the counter and the customer ends up blacklisted.
+    # Pays small amounts every 2 weeks while debt piles up: the balance melts far too slowly.
     txs, i = [], 1
     for k in range(12):
         d = date(2026, 1, 1) + timedelta(days=14 * k)
@@ -566,31 +585,3 @@ def test_v3_growing_balance_is_penalized_even_with_recent_payments():
     assert score.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
     assert score.risk_grade in ("D", "E")
     assert any("Sinsi borçlanma" in w for w in score.warnings)
-
-
-def test_v3_token_payment_does_not_reset_unpaid_days():
-    # 200k debt; a 100 TL payment every 20 days must not keep the customer "on time".
-    txs = [_tx(1, date(2026, 1, 1), debit="200000"), _tx(2, date(2026, 1, 20), credit="50000")]
-    i = 3
-    for k in range(1, 5):
-        txs.append(_tx(i, date(2026, 1, 20) + timedelta(days=20 * k), credit="100")); i += 1
-    score = _score(txs, date(2026, 1, 20) + timedelta(days=90))
-    m = score.bakiye_metrikleri
-    assert m.son_gercek_odeme_tarihi == date(2026, 1, 20) + timedelta(days=80)
-    assert m.son_anlamli_odeme_tarihi == date(2026, 1, 20)
-    assert m.odemesiz_borclu_gun == 90
-    assert m.gecikme_durumu == "KARA_LISTE"
-    assert any("Sembolik ödeme" in w for w in score.warnings)
-
-
-def test_v3_small_payments_add_up_to_a_meaningful_payment():
-    # Two 12% payments: neither alone reaches 20% of the balance, together they do.
-    txs = [
-        _tx(1, date(2026, 3, 1), debit="10000"),
-        _tx(2, date(2026, 3, 20), credit="1200"),
-        _tx(3, date(2026, 4, 10), credit="1100"),
-    ]
-    m = _score(txs, date(2026, 4, 20)).bakiye_metrikleri
-    assert m.son_anlamli_odeme_tarihi == date(2026, 4, 10)
-    assert m.odemesiz_borclu_gun == 10
-    assert m.gecikme_durumu == "NORMAL"

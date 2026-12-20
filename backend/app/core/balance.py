@@ -22,12 +22,8 @@ ZERO = Decimal("0.00")
 TWO_PLACES = Decimal("0.01")
 BAKIYE_TOLERANS = Decimal("1.00")  # 1 TL altı bakiye "kapalı" sayılır
 
-VADE_GUN = 35  # Bu süreyi aşan borçlu müşteri RISKLI
-KARA_LISTE_GUN = 45  # Bu süre ve üzeri KARA_LISTE
-# Ödemesiz gün sayacını yalnızca "anlamlı" ödeme sıfırlar: ödeme anındaki bakiyenin en az
-# %20'si. Daha küçük ödemeler birikir; birikim %20'ye ulaştığı gün sayaç sıfırlanır.
-# Böylece büyük borca sembolik ödeme yaparak Riskli/Kara Liste'den kaçmak mümkün olmaz.
-ANLAMLI_ODEME_ORANI = Decimal("0.20")
+VADE_GUN = 35  # Bakiye eritme ortalaması bunu aşarsa RISKLI
+KARA_LISTE_GUN = 45  # Bakiye eritme ortalaması bu ve üzeriyse KARA_LISTE
 
 
 def _q2(val: Decimal) -> Decimal:
@@ -50,10 +46,12 @@ def is_real_payment(tx: ParsedTransaction) -> bool:
     return False
 
 
-def gecikme_durumu(odemesiz_borclu_gun: int) -> str:
-    if odemesiz_borclu_gun >= KARA_LISTE_GUN:
+def gecikme_durumu(bakiye_eritme_gun: Optional[Decimal]) -> str:
+    if bakiye_eritme_gun is None:
+        return "NORMAL"
+    if bakiye_eritme_gun >= KARA_LISTE_GUN:
         return "KARA_LISTE"
-    if odemesiz_borclu_gun > VADE_GUN:
+    if bakiye_eritme_gun > VADE_GUN:
         return "RISKLI"
     return "NORMAL"
 
@@ -81,10 +79,7 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
     # Günlük bakiye serisi: olay günlerinde değişir, aralarda sabit kalır.
     bal = opening
     weighted = ZERO
-    borclanma_baslangici: Optional[date] = start if opening > BAKIYE_TOLERANS else None
     son_odeme: Optional[date] = None
-    son_anlamli_odeme: Optional[date] = None
-    birikim = ZERO  # Son anlamlı ödemeden beri biriken küçük ödemeler
     coverage: list[Decimal] = []
     prev_day = start
     for d in sorted(by_day):
@@ -100,17 +95,7 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
             son_odeme = d
             if pre_pay > ZERO:
                 coverage.append(min(Decimal("1"), day_real / pre_pay) * Decimal("100"))
-            birikim += day_real
-            if pre_pay <= BAKIYE_TOLERANS or birikim >= ANLAMLI_ODEME_ORANI * pre_pay:
-                son_anlamli_odeme = d
-                birikim = ZERO
-        new_bal = pre_pay - day_credit
-        if bal <= BAKIYE_TOLERANS < new_bal:
-            borclanma_baslangici = d
-        elif new_bal <= BAKIYE_TOLERANS:
-            borclanma_baslangici = None
-            birikim = ZERO
-        bal = new_bal
+        bal = pre_pay - day_credit
         prev_day = d
     # Son olaydan bugüne (bugün dahil)
     weighted += max(ZERO, bal) * Decimal(max(1, (as_of_date - prev_day).days + 1))
@@ -118,22 +103,26 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
     gun_sayisi = max(1, (as_of_date - start).days + 1)
     ortalama_bakiye = _q2(weighted / Decimal(gun_sayisi))
     gunluk_satis = _q2(toplam_borc / Decimal(gun_sayisi))
+    gunluk_tahsilat = gercek_tahsilat / Decimal(gun_sayisi)
     net_bakiye = _q2(bal)
 
     dso = _q2(ortalama_bakiye / gunluk_satis) if gunluk_satis > ZERO else None
+
+    # Bakiye eritme ortalaması: ortalama borç, müşterinin ortalama ödeme hızıyla kaç günde erir?
+    # Ödemeler arasındaki boşluklar değil, uzun vadeli ödeme hızı önemlidir.
+    if ortalama_bakiye <= ZERO:
+        eritme: Optional[Decimal] = ZERO
+    elif gunluk_tahsilat > ZERO:
+        eritme = _q2(ortalama_bakiye / gunluk_tahsilat)
+    else:
+        eritme = Decimal(gun_sayisi)  # Hiç ödeme yok: borç ilişkinin tamamı boyunca erimedi
+
     if net_bakiye <= BAKIYE_TOLERANS:
         borc_yuku: Optional[Decimal] = ZERO
     elif gunluk_satis > ZERO:
         borc_yuku = _q2(net_bakiye / (gunluk_satis * Decimal("30.44")))
     else:
         borc_yuku = None
-
-    if net_bakiye <= BAKIYE_TOLERANS:
-        odemesiz_gun = 0
-    else:
-        refs = [x for x in (son_anlamli_odeme, borclanma_baslangici) if x is not None]
-        ref = max(refs) if refs else start
-        odemesiz_gun = max(0, (as_of_date - ref).days)
 
     tahsilat_orani = (
         _q2(gercek_tahsilat / toplam_borc * Decimal("100")) if toplam_borc > ZERO else Decimal("100.00")
@@ -148,12 +137,12 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
         net_bakiye=net_bakiye,
         ortalama_bakiye=ortalama_bakiye,
         gunluk_ortalama_satis=gunluk_satis,
+        gunluk_ortalama_tahsilat=_q2(gunluk_tahsilat),
         ortalama_tahsil_suresi_gun=dso,
+        bakiye_eritme_gun=eritme,
         borc_yuku_ay=borc_yuku,
         son_gercek_odeme_tarihi=son_odeme,
-        son_anlamli_odeme_tarihi=son_anlamli_odeme,
-        borclanma_baslangici=borclanma_baslangici,
-        odemesiz_borclu_gun=odemesiz_gun,
+        son_odemeden_gecen_gun=(as_of_date - son_odeme).days if son_odeme else None,
         odeme_gucu_orani=odeme_gucu,
-        gecikme_durumu=gecikme_durumu(odemesiz_gun),
+        gecikme_durumu=gecikme_durumu(eritme),
     )

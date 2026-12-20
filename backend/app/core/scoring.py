@@ -3,15 +3,15 @@
 FIFO eşleştirmesi kullanılmaz: puan, cari hesabın tüm zamanlardaki günlük
 bakiye serisi ve gerçek tahsilatlar üzerinden hesaplanır (bkz. balance.py).
 
-    A. Ortalama tahsil süresi        (35) — Ortalama bakiye kaç günlük satışa denk? (DSO)
-    B. Ödemesiz borçlu gün           (30) — Borçluyken en son ne zaman ödeme yaptı?
-    C. Borç yükü                     (20) — Bugünkü bakiye kaç aylık satışa denk?
-    D. Ödeme gücü                    (15) — Ödemeler bakiyenin ne kadarını kapatıyor?
+    A. Bakiye eritme ortalaması      (50) — Ortalama borç, müşterinin ödeme hızıyla kaç günde erir?
+    B. Borç yükü ve tahsilat oranı   (30) — Bugünkü bakiye kaç aylık satışa denk?
+    C. Ödeme gücü                    (20) — Ödemeler bakiyenin ne kadarını kapatıyor?
 
-Vade herkes için 35 gündür. Borçluyken 35 günü aşan ödemesizlik RISKLI (puan
-en fazla 6,99), 45 gün ve üzeri KARA_LISTE sayılır (puan en fazla 4,99; 90 günde
-2,99'a, 180 günde 0,99'a iner).
-Az hareketli müşteri cezalandırılmaz: bir alış + zamanında bir ödeme 10 puan alabilir.
+Vade herkes için 35 gündür. Bakiye eritme ortalaması 35 günü aşan müşteri
+RISKLI (puan en fazla 6,99), 45 gün ve üzeri olan KARA_LISTE sayılır (puan en
+fazla 4,99; 90 günde 2,99'a, 180 günde 0,99'a iner). Ödemeler arasında boşluk
+bırakan ama borcunu düzenli eriten sadık müşteri bu yüzden cezalandırılmaz.
+Az hareketli müşteri de cezalandırılmaz: bir alış + zamanında bir ödeme 10 puan alabilir.
 """
 
 from __future__ import annotations
@@ -32,13 +32,11 @@ ZERO = Decimal("0.00")
 TWO_PLACES = Decimal("0.01")
 
 RISKLI_TAVAN = Decimal("6.99")
-KARA_LISTE_TAVAN = Decimal("4.99")
-# Kara Liste tavanı ödemesiz gün arttıkça kademeli düşer: 45g → 4,99 · 90g → 2,99 · 180g → 0,99
+# Kara Liste tavanı eritme süresi uzadıkça kademeli düşer: 45g → 4,99 · 90g → 2,99 · 180g → 0,99
 KARA_LISTE_TAVAN_EGRISI = [(45.0, 4.99), (90.0, 2.99), (180.0, 0.99)]
 
 # Eğriler (x, çarpan) — parçalı doğrusal, keskin sıçrama yok
-TAHSIL_SURESI_EGRISI = [(35.0, 1.00), (45.0, 0.70), (60.0, 0.45), (90.0, 0.20), (180.0, 0.00)]
-ODEMESIZ_GUN_EGRISI = [(35.0, 1.00), (45.0, 0.50), (60.0, 0.20), (90.0, 0.00)]
+ERITME_EGRISI = [(35.0, 1.00), (45.0, 0.70), (60.0, 0.45), (90.0, 0.20), (180.0, 0.00)]
 BORC_YUKU_EGRISI = [(1.15, 1.00), (2.0, 0.60), (3.0, 0.30), (6.0, 0.00)]  # 1,15 ay ≈ 35 gün
 ODEME_GUCU_EGRISI = [(5.0, 0.00), (15.0, 0.25), (30.0, 0.60), (50.0, 1.00)]
 
@@ -79,41 +77,22 @@ def compute_customer_score(
     if not statement.reconciliation.passed:
         warnings.append("DİKKAT: PDF bakiye mutabakatı başarısız; skor güvenilir değil.")
 
-    # A. Ortalama tahsil süresi (35)
-    if m.ortalama_tahsil_suresi_gun is None:
-        dso_factor = 1.0
-        dso_expl = "Satış hareketi yok."
+    # A. Bakiye eritme ortalaması (50)
+    eritme = float(m.bakiye_eritme_gun) if m.bakiye_eritme_gun is not None else 0.0
+    eritme_factor = _piecewise_linear(eritme, ERITME_EGRISI)
+    if m.ortalama_bakiye <= ZERO:
+        eritme_expl = "Tüm zamanlar boyunca borç birikmemiş."
+    elif m.gercek_tahsilat <= ZERO:
+        eritme_expl = f"Hiç gerçek ödeme yok; borç {eritme:.0f} gündür erimiyor."
     else:
-        dso = float(m.ortalama_tahsil_suresi_gun)
-        dso_factor = _piecewise_linear(dso, TAHSIL_SURESI_EGRISI)
-        dso_expl = (
-            f"Tüm zamanlar ortalama bakiye {m.ortalama_bakiye:,.2f} {cur} ≈ {dso:.0f} günlük satış "
+        eritme_expl = (
+            f"Ortalama bakiye {m.ortalama_bakiye:,.2f} {cur}, günlük ortalama tahsilat "
+            f"{m.gunluk_ortalama_tahsilat:,.2f} {cur} → borç ortalama {eritme:.0f} günde eriyor "
             f"(vade {VADE_GUN} gün)."
         )
-    dso_pts = _d(35.0 * dso_factor)
+    eritme_pts = _d(50.0 * eritme_factor)
 
-    # B. Ödemesiz borçlu gün (30)
-    gun = m.odemesiz_borclu_gun
-    if not borclu:
-        gun_factor = 1.0
-        gun_expl = "Açık bakiye yok."
-    else:
-        gun_factor = _piecewise_linear(float(gun), ODEMESIZ_GUN_EGRISI)
-        son = m.son_gercek_odeme_tarihi.strftime("%d.%m.%Y") if m.son_gercek_odeme_tarihi else "hiç"
-        gun_expl = f"Borçluyken {gun} gündür anlamlı ödeme yok (son ödeme: {son})."
-        if (
-            m.son_gercek_odeme_tarihi is not None
-            and m.son_gercek_odeme_tarihi != m.son_anlamli_odeme_tarihi
-            and (m.borclanma_baslangici is None or m.son_gercek_odeme_tarihi > m.borclanma_baslangici)
-        ):
-            gun_expl += " Sonraki küçük ödemeler bakiyenin %20'sine ulaşmadığı için sayacı sıfırlamadı."
-            warnings.append(
-                f"Sembolik ödeme: {son} tarihli ödeme(ler) bakiyenin %20'sinin altında kaldığı için "
-                "ödemesiz gün sayacı sıfırlanmadı."
-            )
-    gun_pts = _d(30.0 * gun_factor)
-
-    # C. Borç yükü (20)
+    # B. Borç yükü ve tahsilat oranı (30)
     if not borclu:
         load_factor = 1.0
         load_expl = f"Açık bakiye yok. Tahsilat oranı %{m.tahsilat_orani}."
@@ -126,9 +105,9 @@ def compute_customer_score(
             f"Açık bakiye {m.net_bakiye:,.2f} {cur} ≈ {m.borc_yuku_ay} aylık ortalama satış. "
             f"Tahsilat oranı %{m.tahsilat_orani} ({m.gercek_tahsilat:,.2f} / {m.toplam_borc:,.2f} {cur})."
         )
-    load_pts = _d(20.0 * load_factor)
+    load_pts = _d(30.0 * load_factor)
 
-    # D. Ödeme gücü (15)
+    # C. Ödeme gücü (20)
     if not borclu:
         power_factor = 1.0
         power_expl = "Açık bakiye yok."
@@ -143,52 +122,49 @@ def compute_customer_score(
             warnings.append(
                 f"Sinsi borçlanma eğilimi: ödemeler ortalama %{m.odeme_gucu_orani} bakiye kapatıyor (eşik %30)."
             )
-    power_pts = _d(15.0 * power_factor)
+    power_pts = _d(20.0 * power_factor)
 
     components = [
         ScoreComponent(
-            key="tahsil_suresi",
-            label="Ortalama Tahsil Süresi",
-            weight_points=Decimal("35.00"),
-            earned_points=dso_pts,
-            explanation=dso_expl,
-        ),
-        ScoreComponent(
-            key="odemesiz_gun",
-            label="Ödemesiz Borçlu Gün",
-            weight_points=Decimal("30.00"),
-            earned_points=gun_pts,
-            explanation=gun_expl,
+            key="bakiye_eritme",
+            label="Bakiye Eritme Ortalaması",
+            weight_points=Decimal("50.00"),
+            earned_points=eritme_pts,
+            explanation=eritme_expl,
         ),
         ScoreComponent(
             key="borc_yuku",
             label="Borç Yükü ve Tahsilat Oranı",
-            weight_points=Decimal("20.00"),
+            weight_points=Decimal("30.00"),
             earned_points=load_pts,
             explanation=load_expl,
         ),
         ScoreComponent(
             key="odeme_gucu",
             label="Ödeme Gücü",
-            weight_points=Decimal("15.00"),
+            weight_points=Decimal("20.00"),
             earned_points=power_pts,
             explanation=power_expl,
         ),
     ]
-    raw_100 = _q2(dso_pts + gun_pts + load_pts + power_pts)
+    raw_100 = _q2(eritme_pts + load_pts + power_pts)
     score_10 = _q2(raw_100 / Decimal("10"))
 
     # Vade kuralı: puan, Riskli / Kara Liste kategorisiyle her zaman uyumlu olur.
-    kara_tavan = _d(_piecewise_linear(float(gun), KARA_LISTE_TAVAN_EGRISI))
-    if m.gecikme_durumu == "KARA_LISTE" and score_10 > kara_tavan:
-        score_10 = kara_tavan
+    if m.gecikme_durumu == "KARA_LISTE":
+        kara_tavan = _d(_piecewise_linear(eritme, KARA_LISTE_TAVAN_EGRISI))
+        if score_10 > kara_tavan:
+            score_10 = kara_tavan
         warnings.append(
-            f"Kara Liste: borçluyken {gun} gündür ödeme yok ({KARA_LISTE_GUN}+ gün); puan en fazla {kara_tavan}."
+            f"Kara Liste: bakiye eritme ortalaması {eritme:.0f} gün ({KARA_LISTE_GUN}+ gün); "
+            f"puan en fazla {kara_tavan}."
         )
-    elif m.gecikme_durumu == "RISKLI" and score_10 > RISKLI_TAVAN:
-        score_10 = RISKLI_TAVAN
+    elif m.gecikme_durumu == "RISKLI":
+        if score_10 > RISKLI_TAVAN:
+            score_10 = RISKLI_TAVAN
         warnings.append(
-            f"Riskli: borçluyken {gun} gündür ödeme yok ({VADE_GUN} günlük vade aşıldı); puan en fazla {RISKLI_TAVAN}."
+            f"Riskli: bakiye eritme ortalaması {eritme:.0f} gün ({VADE_GUN} günlük vade aşıldı); "
+            f"puan en fazla {RISKLI_TAVAN}."
         )
     score_10 = max(ZERO, min(Decimal("10.00"), score_10))
     raw_100 = min(raw_100, _q2(score_10 * Decimal("10")))

@@ -12,11 +12,12 @@ import {
   formatMoney,
   getCustomerLaneAndReason,
   gradeBadgeClass,
+  formatEritme,
+  isRiskySummary,
   isSneakyDebtCustomer,
   KARA_LISTE_GUN,
   VADE_GUN,
 } from '../utils/format'
-import { isBlacklistedCustomer } from './BlacklistView'
 
 export const RISKY_MAX_SCORE_EXCLUSIVE = 7
 
@@ -24,18 +25,14 @@ export function isMidRiskScore(c: CustomerSummary): boolean {
   return c.score_out_of_10 >= 5 && c.score_out_of_10 < RISKY_MAX_SCORE_EXCLUSIVE
 }
 
-/** Borçluyken 35 günü aşan, 45 güne ulaşmamış ödemesizlik. */
+/** Bakiye eritme ortalaması 36–44 gün (35 günlük vade aşıldı, Kara Liste eşiğinin altında). */
 export function isVadeAsimi(c: CustomerSummary): boolean {
   return c.gecikme_durumu === 'RISKLI'
 }
 
+/** Kara Listede olmayan riskli müşteriler (Kara Listedekiler yalnızca Kara Liste sayfasında). */
 export function isRiskyCustomer(c: CustomerSummary): boolean {
-  if (c.is_archived) return false
-  return (
-    isBlacklistedCustomer(c) ||
-    isMidRiskScore(c) ||
-    isVadeAsimi(c)
-  )
+  return isRiskySummary(c)
 }
 
 interface RiskyCustomersViewProps {
@@ -43,7 +40,7 @@ interface RiskyCustomersViewProps {
   onSelectCustomer: (customerId: number) => void
 }
 
-type RiskyFilter = 'ALL' | 'BLACKLIST' | 'SCORE_6_7' | 'VADE_ASIMI'
+type RiskyFilter = 'ALL' | 'SCORE_6_7' | 'VADE_ASIMI' | 'ERIMEYEN'
 type RiskySort = 'score_asc' | 'balance_desc' | 'overdue_desc' | 'name_asc'
 
 export function RiskyCustomersView({
@@ -58,7 +55,7 @@ export function RiskyCustomersView({
   const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 
   const riskyAll = customers.filter(isRiskyCustomer)
-  const blacklistCount = riskyAll.filter(isBlacklistedCustomer).length
+  const erimeyenCount = riskyAll.filter(isSneakyDebtCustomer).length
   const midScoreCount = riskyAll.filter(isMidRiskScore).length
   const vadeAsimiCount = riskyAll.filter(isVadeAsimi).length
 
@@ -73,7 +70,7 @@ export function RiskyCustomersView({
 
   const filtered = riskyAll
     .filter((c) => {
-      if (reasonFilter === 'BLACKLIST' && !isBlacklistedCustomer(c)) return false
+      if (reasonFilter === 'ERIMEYEN' && !isSneakyDebtCustomer(c)) return false
       if (reasonFilter === 'SCORE_6_7' && !isMidRiskScore(c)) return false
       if (reasonFilter === 'VADE_ASIMI' && !isVadeAsimi(c)) return false
 
@@ -96,7 +93,7 @@ export function RiskyCustomersView({
         case 'score_asc':
           return a.score_out_of_10 - b.score_out_of_10
         case 'overdue_desc':
-          return b.odemesiz_borclu_gun - a.odemesiz_borclu_gun
+          return (b.bakiye_eritme_gun ?? -1) - (a.bakiye_eritme_gun ?? -1)
         case 'balance_desc':
           return b.net_balance - a.net_balance
         case 'name_asc':
@@ -116,9 +113,10 @@ export function RiskyCustomersView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Kara liste (Sınıf D &amp; E veya borçluyken <strong>{KARA_LISTE_GUN}+ gün</strong> ödemesiz),
-            puanı <strong>5,00–6,99</strong> arası olanlar ve borçluyken{' '}
-            <strong>{VADE_GUN} günlük vadeyi aşan</strong> cariler listelenir.
+            Puanı <strong>5,00–6,99</strong> olanlar, bakiye eritme ortalaması{' '}
+            <strong>{VADE_GUN + 1}–{KARA_LISTE_GUN - 1} gün</strong> arası olanlar ve{' '}
+            <strong>Erimeyen Borçlanma</strong> rozetli cariler listelenir. Kara Listedeki müşteriler
+            yalnızca Kara Liste sayfasında görünür.
           </p>
         </div>
 
@@ -138,9 +136,9 @@ export function RiskyCustomersView({
           {(
             [
               { id: 'ALL', label: `Tümü (${riskyAll.length})` },
-              { id: 'BLACKLIST', label: `Kara Liste D/E (${blacklistCount})` },
               { id: 'SCORE_6_7', label: `Puan 5–6,99 (${midScoreCount})` },
-              { id: 'VADE_ASIMI', label: `Vade Aşımı 36–44g (${vadeAsimiCount})` },
+              { id: 'VADE_ASIMI', label: `Eritme 36–44g (${vadeAsimiCount})` },
+              { id: 'ERIMEYEN', label: `Erimeyen Borçlanma (${erimeyenCount})` },
             ] as { id: RiskyFilter; label: string }[]
           ).map((tab) => (
             <button
@@ -193,7 +191,7 @@ export function RiskyCustomersView({
             className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
           >
             <option value="score_asc">Puan: En Düşük → Yüksek</option>
-            <option value="overdue_desc">Ödemesiz Gün: En Uzun</option>
+            <option value="overdue_desc">Bakiye Eritme: En Uzun</option>
             <option value="balance_desc">Açık Bakiye: En Yüksek</option>
             <option value="name_asc">İsim: A → Z</option>
           </select>
@@ -229,11 +227,9 @@ export function RiskyCustomersView({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((c) => {
-            const overdue =
-              c.net_balance > 0 &&
-              c.odemesiz_borclu_gun > VADE_GUN
+            const overdue = isVadeAsimi(c)
             const midScore = isMidRiskScore(c)
-            const isBlk = isBlacklistedCustomer(c)
+            const isBlk = false
             const laneInfo = getCustomerLaneAndReason(c)
 
             return (
@@ -282,15 +278,10 @@ export function RiskyCustomersView({
 
                   {/* Risk Reason Badges */}
                   <div className="flex flex-wrap gap-1.5">
-                    {isBlk && (
-                      <span className="inline-flex items-center rounded-md bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">
-                        Kara Liste (Sınıf {c.risk_grade})
-                      </span>
-                    )}
                     {overdue && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[#e60000]">
                         <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                        {c.odemesiz_borclu_gun}g Ödeme Yok
+                        Eritme {formatEritme(c)} (&gt;{VADE_GUN}g)
                       </span>
                     )}
                     {midScore && (
@@ -345,7 +336,7 @@ export function RiskyCustomersView({
                     </div>
                     <div>
                       <span className="text-[10px] font-bold uppercase text-neutral-900 block">
-                        Ödemesiz Gün
+                        Geçen Gün
                       </span>
                       <div className="mt-0.5 inline-flex items-center gap-1">
                         <span
@@ -355,8 +346,8 @@ export function RiskyCustomersView({
                               : 'font-bold text-neutral-900'
                           }
                         >
-                          {c.odemesiz_borclu_gun !== null
-                            ? `${c.odemesiz_borclu_gun} gün`
+                          {c.son_gercek_odemeden_gecen_gun !== null
+                            ? `${c.son_gercek_odemeden_gecen_gun} gün`
                             : '-'}
                         </span>
                         {overdue && (
