@@ -897,7 +897,7 @@ export function App() {
                           [
                             {
                               id: 'delayed' as const,
-                              label: 'Geciken Müşteriler',
+                              label: 'Geciken Ödemeler',
                               icon: Clock,
                               tone: 'brand' as const,
                               count: delayedCount,

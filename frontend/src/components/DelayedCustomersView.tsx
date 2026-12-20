@@ -115,7 +115,7 @@ export function DelayedCustomersView({
           </span>
           <div className="flex items-center gap-2 min-h-10 sm:min-h-12">
             <h1 className="text-[19px] sm:text-[22px] leading-tight font-semibold tracking-tight text-neutral-900">
-              Geciken Müşteriler ({filtered.length})
+              Geciken Ödemeler ({filtered.length})
             </h1>
           </div>
           <p className="text-[12.5px] sm:text-[13px] text-neutral-500 mt-0.5 max-w-3xl leading-relaxed">
@@ -219,7 +219,7 @@ export function DelayedCustomersView({
       ) : filtered.length === 0 ? (
         <div className="surface border-dashed p-12 text-center space-y-2">
           <p className="text-sm font-medium text-neutral-600">
-            Seçili filtrelere uyan geciken müşteri bulunamadı.
+            Seçili filtrelere uyan geciken ödeme bulunamadı.
           </p>
           <button
             type="button"
