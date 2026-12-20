@@ -90,6 +90,9 @@ def _format_summary_dict(
         "birakilan_borc_medyani": float(stats.birakilan_borc_medyani),
         "birakilan_borc_ortalamasi": float(stats.birakilan_borc_ortalamasi),
         "tepe_borc_bakiyesi": float(stats.tepe_borc_bakiyesi),
+        "ortalama_odeme_gunu": (
+            float(stats.ortalama_odeme_gunu) if stats.ortalama_odeme_gunu is not None else None
+        ),
         "ortalama_odeme_sikligi_gun": (
             float(stats.ortalama_odeme_sikligi_gun)
             if stats.ortalama_odeme_sikligi_gun is not None

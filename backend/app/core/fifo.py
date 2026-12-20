@@ -40,6 +40,19 @@ class _AdvanceCreditLot:
     remaining_amount: Decimal
 
 
+def _is_real_payment(tx: ParsedTransaction) -> bool:
+    """Gerçek ödeme: tahsilat veya alış faturası. İskonto, iade ve garanti sayılmaz."""
+    if tx.credit <= ZERO:
+        return False
+    if tx.category == TransactionCategory.TAHSILAT:
+        return True
+    if tx.category == TransactionCategory.ALIS_IADE_FIS:
+        text = " ".join([tx.title, tx.raw_description, *tx.items_text])
+        text = text.replace("İ", "i").replace("I", "ı").lower()
+        return "garanti" not in text and "iade" not in text
+    return False
+
+
 def _q2(val: Decimal) -> Decimal:
     return val.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
 
@@ -401,6 +414,19 @@ def compute_statement_statistics(
         )
     else:
         ortalama_borc = ZERO
+        total_span_days = 0
+
+    # Ortalama ödeme günü: ortalama borç, müşterinin ortalama ödeme hızıyla kaç günde eriyor?
+    # (zaman ağırlıklı ortalama bakiye ÷ günlük ortalama gerçek ödeme). Ödemelerin ne sıklıkla
+    # geldiğinden bağımsızdır: seyrek alış yapıp bir haftada ödeyen müşteri ~7 gün görünür.
+    gercek_odeme_toplami = sum((t.credit for t in ordered_txs if _is_real_payment(t)), ZERO)
+    if gercek_odeme_toplami > ZERO and total_span_days > 0:
+        gunluk_odeme = gercek_odeme_toplami / Decimal(total_span_days)
+        ortalama_odeme_gunu: Optional[Decimal] = _q2(ortalama_borc / gunluk_odeme)
+    elif ortalama_borc == ZERO:
+        ortalama_odeme_gunu = ZERO if end_of_day_balances else None
+    else:
+        ortalama_odeme_gunu = None
 
     sorted_payment_dates = sorted(payment_dates)
     odeme_gun_sayisi = len(sorted_payment_dates)
@@ -480,6 +506,7 @@ def compute_statement_statistics(
         birakilan_borc_ortalamasi=birakilan_borc_ortalamasi,
         tepe_borc_bakiyesi=tepe_borc,
         ortalama_odeme_sikligi_gun=ortalama_odeme_sikligi,
+        ortalama_odeme_gunu=ortalama_odeme_gunu,
         ortalama_odeme_bakiye_orani=ortalama_odeme_bakiye_orani,
         odeme_gun_sayisi=odeme_gun_sayisi,
     )

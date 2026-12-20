@@ -152,7 +152,9 @@ class StatementStatistics(BaseModel):
     birakilan_borc_medyani: Decimal = Decimal("0.00")
     birakilan_borc_ortalamasi: Decimal = Decimal("0.00")
     tepe_borc_bakiyesi: Decimal = Decimal("0.00")
-    ortalama_odeme_sikligi_gun: Optional[Decimal] = None
+    ortalama_odeme_sikligi_gun: Optional[Decimal] = None  # Days between payments (frequency)
+    # Average days to pay: time-weighted average debt / average daily real payment
+    ortalama_odeme_gunu: Optional[Decimal] = None
     ortalama_odeme_bakiye_orani: Optional[Decimal] = None
     odeme_gun_sayisi: int = 0
 

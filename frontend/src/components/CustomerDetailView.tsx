@@ -460,11 +460,9 @@ export function CustomerDetailView({
               Ortalama Ödeme Günü
             </span>
             <p className="mt-1 text-xl font-extrabold text-neutral-900 tabular-nums">
-              {statistics.ortalama_odeme_sikligi_gun !== null
-                ? `${Number(statistics.ortalama_odeme_sikligi_gun).toFixed(1)} günde bir`
-                : statistics.odeme_gun_sayisi === 1
-                  ? 'Tek ödeme'
-                  : 'Ödeme kaydı yok'}
+              {statistics.ortalama_odeme_gunu !== null
+                ? `${Number(statistics.ortalama_odeme_gunu).toFixed(1)} gün`
+                : 'Ödeme kaydı yok'}
             </p>
             <p className="text-[11px] text-neutral-600 tabular-nums mt-0.5">
               {statistics.odeme_gun_sayisi > 0

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -459,3 +459,36 @@ def test_sneaky_debt_and_post_payment_median():
 
     score = compute_customer_score(st, fifo, stats)
     assert any("Sinsi borçlanma eğilimi" in w for w in score.warnings)
+
+
+def test_average_payment_day_measures_time_to_pay_not_payment_frequency():
+    # Buys every 46 days and always pays within 7 days: payments are 46 days apart,
+    # but the customer clears the debt in a week.
+    txs, i = [], 1
+    for k in range(6):
+        d = date(2026, 1, 1) + timedelta(days=46 * k)
+        for is_debit in (True, False):
+            txs.append(
+                ParsedTransaction(
+                    line_index=i,
+                    page_number=1,
+                    tx_date=d if is_debit else d + timedelta(days=7),
+                    title="Satış Faturası" if is_debit else "Müşteriden Tahsilat",
+                    raw_description="",
+                    category=TransactionCategory.SATIS_FATURASI if is_debit else TransactionCategory.TAHSILAT,
+                    debit=Decimal("10000") if is_debit else Decimal("0"),
+                    credit=Decimal("0") if is_debit else Decimal("10000"),
+                    running_balance=Decimal("0"),
+                )
+            )
+            i += 1
+    st = ParsedStatement(
+        customer_name="Hızlı Ödeyen",
+        page_count=1,
+        source_hash="fast",
+        transactions=txs,
+        reconciliation=ReconciliationReport(passed=True),
+    )
+    stats = compute_statement_statistics(st, as_of_date=date(2026, 12, 21))
+    assert stats.ortalama_odeme_sikligi_gun == Decimal("46.00")  # frequency (old, misleading)
+    assert stats.ortalama_odeme_gunu == Decimal("7.00")  # actual average days to pay

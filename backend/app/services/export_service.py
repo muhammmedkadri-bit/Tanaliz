@@ -178,9 +178,9 @@ def build_customer_report_pdf_bytes(
         else f"Analiz Tarihi: {_fmt_tr_date(fifo.as_of_date)}"
     )
     avg_freq_str = (
-        f"{float(stats.ortalama_odeme_sikligi_gun):.1f} günde bir"
-        if stats.ortalama_odeme_sikligi_gun is not None
-        else ("Tek ödeme" if stats.odeme_gun_sayisi == 1 else "Ödeme kaydı yok")
+        f"Ort. {float(stats.ortalama_odeme_gunu):.1f} günde ödüyor"
+        if stats.ortalama_odeme_gunu is not None
+        else "Ödeme kaydı yok"
     )
     last_payment_str = (
         f"{_fmt_tr_date(stats.son_odeme_tarihi)} ({stats.son_odemeden_gecen_gun} gün önce)"

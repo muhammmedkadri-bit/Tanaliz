@@ -214,15 +214,15 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   const isLowC = !c.is_archived && c.score_out_of_10 >= 5 && c.score_out_of_10 < 7
   const isSlowPay =
     !c.is_archived &&
-    c.ortalama_odeme_sikligi_gun !== null &&
-    c.ortalama_odeme_sikligi_gun !== undefined &&
-    c.ortalama_odeme_sikligi_gun > 35
+    c.ortalama_odeme_gunu !== null &&
+    c.ortalama_odeme_gunu !== undefined &&
+    c.ortalama_odeme_gunu > 35
   const isAbDelayWatch =
     !c.is_archived &&
     c.score_out_of_10 >= 7 &&
     c.net_balance > 0 &&
     c.oldest_open_age_days > 35
-  const isSneaky = isSneakyDebtCustomer(c)
+  const isSneaky = !c.is_archived && isSneakyDebtCustomer(c)
 
   const laneReasons: string[] = []
   if (isBlk) {
@@ -236,7 +236,7 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   }
   if (isSlowPay) {
     laneReasons.push(
-      `Ödeme ortalaması ${c.ortalama_odeme_sikligi_gun!.toFixed(1)} günde bir (>35g) olduğu için Riskli`
+      `Ortalama ödeme günü ${c.ortalama_odeme_gunu!.toFixed(1)} gün (>35g) olduğu için Riskli`
     )
   }
   if (isAbDelayWatch && !isDelayed) {
@@ -244,7 +244,7 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   }
   if (isSneaky) {
     laneReasons.push(
-      `Ödeme gücü %${c.ortalama_odeme_bakiye_orani!.toFixed(1)} (<%30) — Erimeyen Borçlanma`
+      `Ödeme gücü %${c.ortalama_odeme_bakiye_orani!.toFixed(1)} (<%30) — Erimeyen Borçlanma${isBlk ? '' : ' (Riskli)'}`
     )
   }
 
@@ -256,7 +256,7 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   } else if (isDelayed) {
     primaryLane = 'Geciken'
     laneBadgeClass = 'bg-orange-100 text-orange-900 border-orange-300'
-  } else if (isLowC || isSlowPay || isAbDelayWatch) {
+  } else if (isLowC || isSlowPay || isAbDelayWatch || isSneaky) {
     primaryLane = 'Riskli'
     laneBadgeClass = 'bg-amber-100 text-amber-900 border-amber-300'
   } else if (c.net_balance > 0) {
