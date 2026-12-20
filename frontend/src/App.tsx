@@ -157,8 +157,27 @@ export function App() {
     }, 240)
   }
 
-  function handleNavigate(section: NavSection) {
+  function resetCustomerFilters() {
+    setSearchQuery('')
+    setGradeFilter('ALL')
+    setCityFilter('ALL')
+    setSortOption('score_asc')
+    setArchiveView('active')
+    setSelectedIds([])
+  }
+
+  /**
+   * Sayfa değiştir. Başka bir sayfaya geçildiğinde müşteri filtreleri sıfırlanır;
+   * `preset` verilirse (ör. Genel Bakış'ta bir sınıfa tıklamak) sıfırlamadan sonra uygulanır.
+   */
+  function handleNavigate(section: NavSection, preset?: { grade?: string; city?: string }) {
     setMobileMenuOpen(false)
+    const changingPage = section !== activeSection || selectedCustomerId !== null
+    if (changingPage || preset) {
+      resetCustomerFilters()
+      if (preset?.grade) setGradeFilter(preset.grade)
+      if (preset?.city) setCityFilter(preset.city)
+    }
     if (section === activeSection && selectedCustomerId === null) return
     triggerPageTransition(() => {
       setActiveSection(section)
@@ -598,11 +617,7 @@ export function App() {
           ) : activeSection === 'cities' ? (
             <CityAveragesView
               cityAverages={summary?.city_averages ?? []}
-              onSelectCity={(ct) => {
-                setCityFilter(ct)
-                setArchiveView('active')
-                handleNavigate('customers')
-              }}
+              onSelectCity={(ct) => handleNavigate('customers', { city: ct })}
             />
           ) : (activeSection === 'customers' ||
               activeSection === 'delayed' ||
@@ -651,10 +666,7 @@ export function App() {
                   customers.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setGradeFilter('ALL')
-                        handleNavigate('customers')
-                      }}
+                      onClick={() => handleNavigate('customers')}
                       className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[12px] font-semibold cursor-pointer"
                     >
                       Tüm Müşteriler <ArrowRight className="w-3.5 h-3.5" />
@@ -773,10 +785,7 @@ export function App() {
                                   <button
                                     key={grade}
                                     type="button"
-                                    onClick={() => {
-                                      setGradeFilter(grade)
-                                      handleNavigate('customers')
-                                    }}
+                                    onClick={() => handleNavigate('customers', { grade })}
                                     aria-label={`Sınıf ${grade}: ${count} müşteri`}
                                     className="flex-1 h-full flex flex-col items-center justify-end group cursor-pointer"
                                   >
@@ -868,10 +877,7 @@ export function App() {
                             <button
                               key={r.grade}
                               type="button"
-                              onClick={() => {
-                                setGradeFilter(r.grade)
-                                handleNavigate('customers')
-                              }}
+                              onClick={() => handleNavigate('customers', { grade: r.grade })}
                               className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-neutral-50 cursor-pointer"
                             >
                               <span className="inline-flex items-center gap-2 text-neutral-600">
