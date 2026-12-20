@@ -23,16 +23,16 @@
   --color-neutral-900: #101828;
   --color-neutral-950: #0c111d;
 
-  --color-brand-50: #fef3f3;
-  --color-brand-100: #fde4e4;
-  --color-brand-200: #fbcdcd;
-  --color-brand-300: #f6a6a7;
-  --color-brand-400: #ee7375;
-  --color-brand-500: #e1484b;
-  --color-brand-600: #cc2b31;
-  --color-brand-700: #ab2026;
-  --color-brand-800: #8e1e24;
-  --color-brand-900: #761e23;
+  --color-brand-50: #fff1f1;
+  --color-brand-100: #ffe0e0;
+  --color-brand-200: #ffc6c6;
+  --color-brand-300: #ff9e9e;
+  --color-brand-400: #ff6262;
+  --color-brand-500: #f72a2a;
+  --color-brand-600: #e60000;
+  --color-brand-700: #c20000;
+  --color-brand-800: #a00404;
+  --color-brand-900: #840b0b;
 
   --color-ink-700: #1f2a44;
   --color-ink-800: #141d33;
@@ -67,11 +67,7 @@
   body {
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01", "ss03";
-    background-color: var(--color-neutral-50);
-    background-image:
-      radial-gradient(1200px 600px at 100% -10%, rgb(204 43 49 / 0.035), transparent 60%),
-      radial-gradient(900px 500px at 0% 110%, rgb(31 42 68 / 0.04), transparent 60%);
-    background-attachment: fixed;
+    background-color: #f7f7f8;
     color: var(--color-neutral-800);
   }
 
@@ -198,7 +194,7 @@
 
 .sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.12) transparent;
+  scrollbar-color: var(--color-neutral-200) transparent;
 }
 }
 
@@ -333,12 +329,12 @@ dialog.nav-drawer:modal {
 /* ── Düğmeler ─────────────────────────────────────────────────────────── */
 @layer components {
   .btn-primary {
-    background: linear-gradient(180deg, var(--color-brand-500) 0%, var(--color-brand-600) 100%);
+    background: linear-gradient(180deg, #f51414 0%, var(--color-brand-600) 100%);
     color: #fff;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.22),
       0 1px 2px rgb(16 24 40 / 0.12),
-      0 4px 10px -4px rgb(204 43 49 / 0.55);
+      0 4px 10px -4px rgb(230 0 0 / 0.5);
     transition: filter 0.15s, box-shadow 0.15s, transform 0.15s;
   }
   .btn-primary:hover {
@@ -346,7 +342,7 @@ dialog.nav-drawer:modal {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.22),
       0 1px 2px rgb(16 24 40 / 0.12),
-      0 8px 16px -6px rgb(204 43 49 / 0.6);
+      0 8px 16px -6px rgb(230 0 0 / 0.55);
   }
   .btn-primary:active {
     transform: translateY(1px);

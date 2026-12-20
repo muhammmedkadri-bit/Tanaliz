@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, MapPin, Search } from 'lucide-react'
 import type { CityAverage } from '../types'
 import { formatMoney } from '../utils/format'
-import { Icon3D, PageHeader, type IconTone } from './ui/Icon3D'
+import { Icon3D, PageHeader } from './ui/Icon3D'
 import { CityLandmarkWatermark, getCityLandmarkName } from './CityLandmarkWatermark'
 
 interface CityAveragesViewProps {
@@ -74,7 +74,7 @@ export function CityAveragesView({
     <div className="space-y-6">
       <PageHeader
         icon={MapPin}
-        tone="teal"
+        tone="brand"
         title={
           <>
             Şehir Ortalamaları <span className="text-neutral-400 font-normal">({filteredCities.length})</span>
@@ -130,7 +130,7 @@ export function CityAveragesView({
 
       {cityAverages.length === 0 ? (
         <div className="surface border-dashed p-12 text-center space-y-2">
-          <div className="flex justify-center"><Icon3D icon={MapPin} tone="teal" size="lg" /></div>
+          <div className="flex justify-center"><Icon3D icon={MapPin} tone="brand" size="lg" /></div>
           <h2 className="text-sm font-bold text-neutral-900">Henüz şehir verisi yok</h2>
           <p className="text-xs text-neutral-500">
             Müşteri kartına girip şehir seçtiğinizde şehir ortalamaları burada otomatik oluşur.
@@ -156,14 +156,6 @@ export function CityAveragesView({
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
           {filteredCities.map((ca) => {
             const landmarkTitle = getCityLandmarkName(ca.city)
-            const tone: IconTone =
-              ca.avg_score_out_of_10 >= 8.5
-                ? 'emerald'
-                : ca.avg_score_out_of_10 >= 7.0
-                  ? 'teal'
-                  : ca.avg_score_out_of_10 >= 5.0
-                    ? 'amber'
-                    : 'brand'
             const scoreColor =
               ca.avg_score_out_of_10 >= 8.5
                 ? 'text-emerald-600'
@@ -190,7 +182,7 @@ export function CityAveragesView({
 
                 <div className="relative z-10 flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <Icon3D icon={MapPin} tone={tone} size="md" />
+                    <Icon3D icon={MapPin} tone="brand" size="md" />
                     <div className="min-w-0">
                       <h2 className="text-[17px] font-semibold text-neutral-900 tracking-tight">
                         {ca.city}

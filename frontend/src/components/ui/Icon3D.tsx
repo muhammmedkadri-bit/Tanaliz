@@ -25,7 +25,7 @@ interface TonePalette {
 }
 
 const TONES: Record<IconTone, TonePalette> = {
-  brand: { from: '#f0676a', to: '#b8222a', glow: 'rgb(204 43 49 / 0.55)', softFrom: '#fff5f5', softTo: '#fde4e4', ring: 'rgb(204 43 49 / 0.16)' },
+  brand: { from: '#ff4d4d', to: '#d40000', glow: 'rgb(230 0 0 / 0.45)', softFrom: '#fff5f5', softTo: '#ffe3e3', ring: 'rgb(230 0 0 / 0.16)' },
   rose: { from: '#fb7193', to: '#be1d4f', glow: 'rgb(225 29 72 / 0.5)', softFrom: '#fff1f3', softTo: '#ffe0e6', ring: 'rgb(225 29 72 / 0.16)' },
   orange: { from: '#fdab5e', to: '#e35d12', glow: 'rgb(234 88 12 / 0.5)', softFrom: '#fff8f0', softTo: '#ffead5', ring: 'rgb(234 88 12 / 0.16)' },
   amber: { from: '#fcd060', to: '#d98a06', glow: 'rgb(217 119 6 / 0.5)', softFrom: '#fffbeb', softTo: '#fef0c7', ring: 'rgb(217 119 6 / 0.18)' },

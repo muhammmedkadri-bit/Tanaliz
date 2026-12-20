@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react'
-import { BrandMark, Icon3D } from './ui/Icon3D'
+import { Icon3D } from './ui/Icon3D'
+import logoUrl from '../assets/tantex-logo.png'
 import { api, setStoredToken } from '../api'
 import type { User } from '../types'
 
@@ -44,19 +45,13 @@ export function AuthView({
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-ink-800 via-ink-900 to-ink-950 flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div aria-hidden="true" className="absolute -top-40 -right-40 w-[520px] h-[520px] rounded-full bg-brand-500/20 blur-3xl" />
-      <div aria-hidden="true" className="absolute -bottom-48 -left-40 w-[520px] h-[520px] rounded-full bg-indigo-500/15 blur-3xl" />
-      <div className="relative mb-6 flex items-center gap-3 text-white">
-        <BrandMark size="lg" />
-        <div>
-          <span className="block text-lg font-semibold tracking-[0.08em] leading-none">TANALİZ</span>
-          <span className="block text-xs text-slate-400 mt-1">Cari Risk Platformu</span>
-        </div>
-      </div>
-      <div className="relative w-full max-w-[420px] bg-white rounded-2xl p-8 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.5)] ring-1 ring-white/10">
+    <main className="min-h-screen bg-[#f7f7f8] flex flex-col items-center justify-center p-4 relative overflow-hidden">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-brand-600" />
+      <div aria-hidden="true" className="absolute -top-48 -right-48 w-[560px] h-[560px] rounded-full bg-brand-600/[0.06] blur-3xl" />
+      <img src={logoUrl} alt="Tantex Otomotiv" className="relative mb-8 h-16 w-auto select-none" draggable={false} />
+      <div className="relative w-full max-w-[420px] bg-white rounded-2xl p-8 shadow-xl ring-1 ring-neutral-200">
         <div className="flex items-center gap-3.5 pb-6 mb-6 border-b border-neutral-100">
-          <Icon3D icon={needsSetup ? ShieldCheck : Lock} tone={needsSetup ? 'violet' : 'brand'} size="lg" />
+          <Icon3D icon={needsSetup ? ShieldCheck : Lock} tone="brand" size="lg" />
           <div>
             <h1 id={formTitleId} className="text-lg font-semibold tracking-tight text-neutral-900">
               {needsSetup ? 'İlk Yönetici Kurulumu' : 'Tanaliz Kurumsal'}

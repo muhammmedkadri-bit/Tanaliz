@@ -78,13 +78,13 @@ export function UsersView({ currentUser }: UsersViewProps) {
     <div className="space-y-6">
       <PageHeader
         icon={ShieldCheck}
-        tone="violet"
+        tone="brand"
         title="Ekip & Yetkiler"
         description="Ekip üyelerini ekleyin, rollerini ve erişimlerini yönetin."
       />
       <div className="surface p-6">
         <div className="flex items-center gap-3 mb-5">
-          <Icon3D icon={UserPlus} tone="violet" size="sm" variant="soft" />
+          <Icon3D icon={UserPlus} tone="brand" size="sm" variant="soft" />
           <h2 id={formHeadingId} className="text-[15px] font-semibold text-neutral-900">
             Yeni Ekip Üyesi Ekle
           </h2>

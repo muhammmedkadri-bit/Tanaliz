@@ -7,7 +7,7 @@ import {
   MapPin,
   Search,
 } from 'lucide-react'
-import { Icon3D, gradeTone } from './ui/Icon3D'
+import { Icon3D } from './ui/Icon3D'
 import type { CustomerSummary } from '../types'
 import {
   formatDateTr,
@@ -110,7 +110,7 @@ export function DelayedCustomersView({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="relative pl-16 min-w-0">
           <span className="absolute left-0 top-0">
-            <Icon3D icon={Clock} tone="orange" size="lg" />
+            <Icon3D icon={Clock} tone="brand" size="lg" />
           </span>
           <div className="flex items-center gap-2 min-h-12">
             <h1 className="text-[22px] font-semibold tracking-tight text-neutral-900">
@@ -155,7 +155,7 @@ export function DelayedCustomersView({
               onClick={() => setTierFilter(tab.id)}
               className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                 tierFilter === tab.id
-                  ? 'bg-ink-900 text-white shadow-sm'
+                  ? 'bg-brand-600 text-white shadow-sm'
                   : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
               }`}
             >
@@ -258,7 +258,7 @@ export function DelayedCustomersView({
                 <div className="relative z-10 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-3 min-w-0">
-<Icon3D icon={Building2} tone={gradeTone(c.risk_grade)} size="md" />
+<Icon3D icon={Building2} tone="brand" size="md" />
 <h2 className="text-[14px] font-semibold text-neutral-900 group-hover:text-brand-700 transition-colors line-clamp-2 leading-snug pt-0.5">
                       {c.name}
                     </h2>

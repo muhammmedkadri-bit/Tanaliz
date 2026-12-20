@@ -25,7 +25,7 @@ import {
   Hourglass,
   ListOrdered,
 } from 'lucide-react'
-import { Icon3D, gradeTone } from './ui/Icon3D'
+import { Icon3D } from './ui/Icon3D'
 import { api } from '../api'
 import type { CustomerDetail, UserRole } from '../types'
 import {
@@ -242,7 +242,7 @@ export function CustomerDetailView({
   return (
     <div className="space-y-4">
       {/* Top-left outside back button */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -251,11 +251,66 @@ export function CustomerDetailView({
           <ArrowLeft className="w-4 h-4" /> Müşteri Listesine Geri Dön
         </button>
 
-        {customer.is_archived && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
-            Arşivlenmiş Cari
-          </span>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {customer.is_archived && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
+              Arşivlenmiş Cari
+            </span>
+          )}
+        {/* Top-right action buttons: Excel, PDF İndir, Ekstre Yükle, Arşivle, Sil */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
+            className="btn-secondary h-9 inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => void api.downloadCustomerPdfReport(customer.id, customer.name)}
+            className="btn-secondary h-9 inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" /> PDF İndir
+          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
+              className="h-9 inline-flex items-center gap-1.5 rounded-lg btn-primary px-3.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              <FileUp className="w-3.5 h-3.5" /> Ekstre Yükle
+            </button>
+          )}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => void handleToggleArchive()}
+              className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 cursor-pointer"
+            >
+              {customer.is_archived ? (
+                <>
+                  <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
+                </>
+              ) : (
+                <>
+                  <Archive className="w-3.5 h-3.5" /> Arşivle
+                </>
+              )}
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleDeleteCustomer}
+              aria-label="Müşteriyi sil"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 text-brand-600 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        </div>
       </div>
 
       {/* Grade-colored Customer Header Card with inner metric containers */}
@@ -263,10 +318,10 @@ export function CustomerDetailView({
         className="surface relative overflow-hidden p-6 space-y-5"
       >
         <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 opacity-80 ${scoreCardTheme(score.risk_grade).topBar}`} />
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-4 min-w-0">
-          <Icon3D icon={Building2} tone={gradeTone(score.risk_grade)} size="xl" />
-          <div className="space-y-2 min-w-0">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start gap-4 min-w-0 flex-1">
+          <Icon3D icon={Building2} tone="brand" size="xl" />
+          <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-[22px] font-semibold tracking-tight text-neutral-900">
                 {customer.name}
@@ -329,61 +384,7 @@ export function CustomerDetailView({
           </div>
           </div>
 
-          <div className="flex flex-col items-end gap-2 shrink-0">
-            {/* Top-right action buttons: Excel, PDF İndir, Ekstre Yükle, Arşivle, Sil */}
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
-                className="btn-secondary h-9 inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" /> Excel
-              </button>
-              <button
-                type="button"
-                onClick={() => void api.downloadCustomerPdfReport(customer.id, customer.name)}
-                className="btn-secondary h-9 inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold cursor-pointer"
-              >
-                <FileText className="w-3.5 h-3.5" /> PDF İndir
-              </button>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
-                  className="h-9 inline-flex items-center gap-1.5 rounded-lg btn-primary px-3.5 text-xs font-semibold text-white cursor-pointer"
-                >
-                  <FileUp className="w-3.5 h-3.5" /> Ekstre Yükle
-                </button>
-              )}
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => void handleToggleArchive()}
-                  className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 cursor-pointer"
-                >
-                  {customer.is_archived ? (
-                    <>
-                      <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
-                    </>
-                  ) : (
-                    <>
-                      <Archive className="w-3.5 h-3.5" /> Arşivle
-                    </>
-                  )}
-                </button>
-              )}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleDeleteCustomer}
-                  aria-label="Müşteriyi sil"
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 text-brand-600 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
+          <div className="flex flex-col items-start gap-2 sm:pl-[72px]">
             {/* Compact Single-Line Güncel Net Bakiye directly below top-right buttons */}
             <div className="h-9 inline-flex items-center gap-2 rounded-lg bg-neutral-50 border border-neutral-200 px-3 text-xs whitespace-nowrap shadow-2xs tabular-nums">
               <span className="text-[11px] font-medium text-neutral-500">
@@ -542,7 +543,7 @@ export function CustomerDetailView({
         {/* Compact Score Breakdown Table (5 cols) */}
         <section className="md:col-span-2 xl:col-span-5 surface p-5">
           <h2 className="flex items-center gap-2.5 text-[14px] font-semibold text-neutral-900 mb-3">
-<Icon3D icon={BarChart3} tone="indigo" size="xs" variant="soft" />
+<Icon3D icon={BarChart3} tone="brand" size="xs" variant="soft" />
 10 Üzerinden Puan Kırılımı
 </h2>
           <table className="w-full text-xs">
@@ -577,7 +578,7 @@ export function CustomerDetailView({
           <div>
             <div className="flex items-center justify-between mb-2">
               <h2 className="flex items-center gap-2.5 text-[14px] font-semibold text-neutral-900">
-<Icon3D icon={Gauge} tone="violet" size="xs" variant="soft" />
+<Icon3D icon={Gauge} tone="brand" size="xs" variant="soft" />
 Kredi Risk Limiti
 </h2>
               {customer.credit_limit !== null && (
@@ -668,7 +669,7 @@ Kredi Risk Limiti
         <section className="xl:col-span-3 surface p-5 flex flex-col justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2.5 text-[14px] font-semibold text-neutral-900 mb-3">
-<Icon3D icon={Hourglass} tone="amber" size="xs" variant="soft" />
+<Icon3D icon={Hourglass} tone="brand" size="xs" variant="soft" />
 Açık Bakiye Yaşı
 </h2>
             <div className="space-y-2">
@@ -728,7 +729,7 @@ Açık Bakiye Yaşı
           className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-neutral-50 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <Icon3D icon={ListOrdered} tone="slate" size="sm" />
+            <Icon3D icon={ListOrdered} tone="brand" size="sm" />
             <span className="text-[14px] font-semibold text-neutral-900">
               Cari Hareket Dökümü ({transactions.length} İşlem)
             </span>

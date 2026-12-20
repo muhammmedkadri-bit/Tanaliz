@@ -9,10 +9,8 @@ import {
   Ban,
   BarChart3,
   Building2,
-  CalendarDays,
   Clock,
   FileUp,
-  Gauge,
   HandCoins,
   LayoutDashboard,
   LogOut,
@@ -36,7 +34,8 @@ import { DelayedCustomersView, isDelayedCustomer } from './components/DelayedCus
 import { RiskyCustomersView, isRiskyCustomer } from './components/RiskyCustomersView'
 import { UploadDialog } from './components/UploadDialog'
 import { UsersView } from './components/UsersModal'
-import { BrandMark, Icon3D, PageHeader, StatCard, gradeTone, type IconTone } from './components/ui/Icon3D'
+import logoUrl from './assets/tantex-logo.png'
+import { Icon3D, PageHeader, StatCard, type IconTone } from './components/ui/Icon3D'
 import type { CustomerSummary, DashboardSummary, User } from './types'
 import {
   formatDateTr,
@@ -302,30 +301,30 @@ export function App() {
     countClass?: string
     hidden?: boolean
   }[] = [
-    { id: 'home', label: 'Genel Bakış', icon: LayoutDashboard, tone: 'blue' },
+    { id: 'home', label: 'Genel Bakış', icon: LayoutDashboard, tone: 'brand' as const },
     {
       id: 'customers',
       label: 'Müşteriler',
       icon: Building2,
-      tone: 'indigo',
+      tone: 'brand' as const,
       count: activeCustomersCount,
-      countClass: 'bg-white/10 text-white/80',
+      countClass: 'bg-neutral-100 text-neutral-600',
     },
     {
       id: 'delayed',
       label: 'Geciken Müşteriler',
       icon: Clock,
-      tone: 'orange',
+      tone: 'brand' as const,
       count: delayedCount,
-      countClass: 'bg-orange-400/15 text-orange-200',
+      countClass: 'bg-brand-50 text-brand-700',
     },
     {
       id: 'risky',
       label: 'Riskli Müşteriler',
       icon: ShieldAlert,
-      tone: 'amber',
+      tone: 'brand' as const,
       count: riskyCount,
-      countClass: 'bg-amber-400/15 text-amber-200',
+      countClass: 'bg-brand-50 text-brand-700',
     },
     {
       id: 'blacklist',
@@ -333,27 +332,18 @@ export function App() {
       icon: Ban,
       tone: 'brand',
       count: blacklistCount,
-      countClass: 'bg-brand-400/20 text-brand-200',
+      countClass: 'bg-brand-600 text-white',
     },
-    { id: 'cities', label: 'Şehir Ortalamaları', icon: MapPin, tone: 'teal' },
+    { id: 'cities', label: 'Şehir Ortalamaları', icon: MapPin, tone: 'brand' as const },
     {
       id: 'users',
       label: 'Ekip & Yetkiler',
       icon: ShieldCheck,
-      tone: 'violet',
+      tone: 'brand' as const,
       hidden: user.role !== 'admin',
     },
   ]
 
-  const sectionLabel: Record<NavSection, string> = {
-    home: 'Genel Bakış',
-    customers: 'Müşteriler',
-    delayed: 'Geciken Müşteriler',
-    risky: 'Riskli Müşteriler',
-    blacklist: 'Kara Liste',
-    cities: 'Şehir Ortalamaları',
-    users: 'Ekip & Yetkiler',
-  }
 
   const userInitials = user.full_name
     .split(/\s+/)
@@ -362,12 +352,6 @@ export function App() {
     .map((p) => p[0]!.toLocaleUpperCase('tr'))
     .join('')
 
-  const todayLabel = new Intl.DateTimeFormat('tr-TR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date())
 
   function openUpload() {
     setMobileMenuOpen(false)
@@ -377,23 +361,16 @@ export function App() {
 
   function renderSidebarInner(isMobile = false) {
     return (
-      <div className="flex flex-col h-full bg-gradient-to-b from-ink-800 via-ink-900 to-ink-950 text-white">
+      <div className="flex flex-col h-full bg-white text-neutral-800">
         {/* Brand Header */}
-        <div className="px-5 h-[72px] flex items-center justify-between shrink-0">
+        <div className="px-5 h-[84px] flex items-center justify-between shrink-0 border-b border-neutral-100">
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className="flex items-center gap-3 text-left cursor-pointer"
+            aria-label="Tantex Otomotiv — Genel Bakış"
+            className="flex items-center cursor-pointer"
           >
-            <BrandMark />
-            <div>
-              <span className="font-semibold tracking-[0.08em] text-[15px] text-white block leading-none">
-                TANALİZ
-              </span>
-              <span className="text-[11px] font-medium text-slate-400 mt-1 block">
-                Cari Risk Platformu
-              </span>
-            </div>
+            <img src={logoUrl} alt="Tantex Otomotiv" className="h-14 w-auto select-none" draggable={false} />
           </button>
 
           {isMobile && (
@@ -401,18 +378,28 @@ export function App() {
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Menüyü kapat"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+              className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           )}
         </div>
 
-        <div className="mx-5 h-px bg-gradient-to-r from-white/0 via-white/10 to-white/0" />
+        {canUpload && (
+          <div className="px-4 pt-5">
+            <button
+              type="button"
+              onClick={openUpload}
+              className="btn-primary w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white cursor-pointer"
+            >
+              <FileUp className="w-4 h-4" /> PDF Ekstre Yükle
+            </button>
+          </div>
+        )}
 
         {/* Navigation Links */}
         <nav aria-label="Ana menü" className="sidebar-scroll flex-1 px-3 py-5 space-y-1 overflow-y-auto">
-          <p className="px-3 mb-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+          <p className="px-3 mb-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">
             Menü
           </p>
           {navItems
@@ -427,14 +414,14 @@ export function App() {
                   aria-current={isActive ? 'page' : undefined}
                   className={`group relative w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-[13px] transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-white/[0.09] text-white font-semibold shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)]'
-                      : 'text-slate-300 hover:bg-white/[0.05] hover:text-white font-medium'
+                      ? 'bg-brand-50 text-brand-700 font-semibold ring-1 ring-brand-100'
+                      : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 font-medium'
                   }`}
                 >
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute -left-3 top-2.5 bottom-2.5 w-1 rounded-r-full bg-brand-500 shadow-[0_0_12px_rgb(225_72_75/0.9)]"
+                      className="absolute -left-3 top-2.5 bottom-2.5 w-1 rounded-r-full bg-brand-600"
                     />
                   )}
                   <Icon3D
@@ -458,30 +445,20 @@ export function App() {
 
         {/* Bottom CTA & User Profile */}
         <div className="p-4 space-y-3 shrink-0">
-          {canUpload && isMobile && (
-            <button
-              type="button"
-              onClick={openUpload}
-              className="btn-primary w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white cursor-pointer"
-            >
-              <FileUp className="w-4 h-4" /> PDF Ekstre Yükle
-            </button>
-          )}
-
-          <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] border border-white/[0.06] p-2.5">
-            <span className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-500 to-slate-700 text-white text-xs font-semibold flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] shrink-0">
+          <div className="flex items-center gap-3 rounded-xl bg-neutral-50 border border-neutral-200 p-2.5">
+            <span className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white text-xs font-semibold flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] shrink-0">
               {userInitials || '?'}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-white truncate">{user!.full_name}</p>
-              <p className="text-[11px] text-slate-400">{roleLabel(user!.role)}</p>
+              <p className="text-[13px] font-semibold text-neutral-900 truncate">{user!.full_name}</p>
+              <p className="text-[11px] text-neutral-500">{roleLabel(user!.role)}</p>
             </div>
             <button
               type="button"
               onClick={handleLogout}
               aria-label="Çıkış yap"
               title="Çıkış yap"
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-2 rounded-lg text-neutral-400 hover:text-brand-600 hover:bg-brand-50 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -505,17 +482,36 @@ export function App() {
   const collPct = pieTotal > 0 ? 100 - openPct : 100
   const donutRadius = 54
   const donutCircumference = 2 * Math.PI * donutRadius
-  const openArcLength = (openPct / 100) * donutCircumference
 
   const showLoaderOverlay = pageTransitioning || (dataLoading && !summary)
 
   const gradeBarStyle: Record<string, string> = {
-    A: 'from-emerald-400 to-emerald-600',
-    B: 'from-teal-400 to-teal-600',
-    C: 'from-amber-300 to-amber-500',
-    D: 'from-orange-400 to-orange-600',
-    E: 'from-brand-400 to-brand-600',
+    A: 'from-neutral-300 to-neutral-400',
+    B: 'from-brand-200 to-brand-300',
+    C: 'from-brand-300 to-brand-400',
+    D: 'from-brand-500 to-brand-600',
+    E: 'from-brand-700 to-brand-900',
   }
+  // Pasta grafik renkleri (A güvenli → E en riskli; kırmızı tonları)
+  const gradeSliceColor: Record<string, string> = {
+    A: '#a1a1aa',
+    B: '#ff9e9e',
+    C: '#ff5c5c',
+    D: '#e60000',
+    E: '#8a0000',
+  }
+  const receivableByGrade = (['A', 'B', 'C', 'D', 'E'] as const).map((g) => {
+    const list = customers.filter((c) => !c.is_archived && c.risk_grade === g && c.net_balance > 0)
+    return { grade: g, amount: list.reduce((sum, c) => sum + c.net_balance, 0), count: list.length }
+  })
+  const receivableTotal = receivableByGrade.reduce((sum, r) => sum + r.amount, 0)
+  let sliceOffset = 0
+  const receivableSlices = receivableByGrade.map((r) => {
+    const pct = receivableTotal > 0 ? (r.amount / receivableTotal) * 100 : 0
+    const slice = { ...r, pct, offset: sliceOffset }
+    sliceOffset += pct
+    return slice
+  })
   const gradeLabel: Record<string, string> = {
     A: '8,5 – 10',
     B: '7,0 – 8,49',
@@ -537,7 +533,7 @@ export function App() {
   return (
     <div className="min-h-screen text-neutral-800 flex">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:block w-[264px] shrink-0 sticky top-0 h-screen shadow-[1px_0_0_rgb(255_255_255/0.04),8px_0_24px_-12px_rgb(8_13_26/0.35)] z-30">
+      <aside className="hidden lg:block w-[264px] shrink-0 sticky top-0 h-screen border-r border-neutral-200 shadow-[4px_0_16px_-12px_rgb(16_24_40/0.15)] z-30">
         {renderSidebarInner(false)}
       </aside>
 
@@ -546,7 +542,7 @@ export function App() {
         ref={mobileDrawerRef}
         aria-label="Gezinme menüsü"
         onClose={() => setMobileMenuOpen(false)}
-        className="nav-drawer w-72 bg-ink-900 p-0 shadow-2xl"
+        className="nav-drawer w-72 bg-white p-0 shadow-2xl"
       >
         {renderSidebarInner(true)}
       </dialog>
@@ -563,17 +559,16 @@ export function App() {
         )}
 
         {/* Mobile-only compact menu bar */}
-        <div className="lg:hidden h-14 bg-ink-900 text-white px-4 flex items-center justify-between sticky top-0 z-20 shadow-md">
+        <div className="lg:hidden h-14 bg-white border-b border-neutral-200 px-4 flex items-center justify-between sticky top-0 z-20">
           <button
             type="button"
             aria-label="Menüyü aç"
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(true)}
-            className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-wider cursor-pointer"
+            className="inline-flex items-center gap-3 cursor-pointer"
           >
-            <Menu className="w-5 h-5 text-slate-300" />
-            <BrandMark size="sm" />
-            <span>TANALİZ</span>
+            <Menu className="w-5 h-5 text-neutral-600" />
+            <img src={logoUrl} alt="Tantex Otomotiv" className="h-8 w-auto" />
           </button>
           {canUpload && (
             <button
@@ -585,36 +580,6 @@ export function App() {
             </button>
           )}
         </div>
-
-        {/* Desktop top bar */}
-        <header className="hidden lg:flex h-16 items-center justify-between gap-4 px-8 sticky top-0 z-20 bg-white/75 backdrop-blur-xl border-b border-neutral-200/80">
-          <nav aria-label="Konum" className="flex items-center gap-2 text-[13px]">
-            <span className="text-neutral-400">Tanaliz</span>
-            <span className="text-neutral-300">/</span>
-            <span className="font-semibold text-neutral-800">{sectionLabel[activeSection]}</span>
-            {selectedCustomerId !== null && (
-              <>
-                <span className="text-neutral-300">/</span>
-                <span className="text-neutral-500">Müşteri Detayı</span>
-              </>
-            )}
-          </nav>
-          <div className="flex items-center gap-3">
-            <span className="hidden xl:inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[12px] font-medium text-neutral-600 shadow-2xs">
-              <CalendarDays className="w-3.5 h-3.5 text-neutral-400" />
-              {todayLabel}
-            </span>
-            {canUpload && (
-              <button
-                type="button"
-                onClick={openUpload}
-                className="btn-primary inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[12px] font-semibold text-white cursor-pointer"
-              >
-                <FileUp className="w-4 h-4" /> PDF Ekstre Yükle
-              </button>
-            )}
-          </div>
-        </header>
 
         <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 relative">
           {showLoaderOverlay ? (
@@ -677,7 +642,7 @@ export function App() {
             <div className="space-y-6">
               <PageHeader
                 icon={LayoutDashboard}
-                tone="blue"
+                tone="brand"
                 title="Genel Bakış"
                 description="Cari portföyünüzün risk dağılımı, alacak dengesi ve takip listelerinin özeti."
                 actions={
@@ -723,7 +688,7 @@ export function App() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                       <StatCard
                         icon={Users}
-                        tone="indigo"
+                        tone="brand"
                         label="Aktif Cari"
                         value={summary.total_customers}
                         hint={`${archivedCustomersCount} arşivlenmiş müşteri`}
@@ -745,7 +710,7 @@ export function App() {
                       />
                       <StatCard
                         icon={HandCoins}
-                        tone="emerald"
+                        tone="brand"
                         label="Toplam Tahsilat"
                         value={formatMoney(summary.total_collections)}
                         hint={
@@ -757,7 +722,7 @@ export function App() {
                       />
                       <StatCard
                         icon={Award}
-                        tone={gradeTone(avgGrade)}
+                        tone="brand"
                         label="Ortalama Portföy Notu"
                         value={
                           <span className="inline-flex items-baseline gap-1.5">
@@ -774,7 +739,7 @@ export function App() {
                       <section className="surface p-6 xl:col-span-2 flex flex-col gap-6">
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div className="flex items-center gap-3">
-                            <Icon3D icon={BarChart3} tone="indigo" size="sm" variant="soft" />
+                            <Icon3D icon={BarChart3} tone="brand" size="sm" variant="soft" />
                             <div>
                               <h2 className="text-[15px] font-semibold text-neutral-900">Risk Sınıfı Dağılımı</h2>
                               <p className="text-[12px] text-neutral-500">Sınıfa tıklayarak müşterileri filtreleyin</p>
@@ -849,13 +814,13 @@ export function App() {
                         </div>
                       </section>
 
-                      {/* Collection balance donut */}
+                      {/* Receivables by risk grade */}
                       <section className="surface p-6 flex flex-col gap-5">
                         <div className="flex items-center gap-3">
-                          <Icon3D icon={PieChart} tone="emerald" size="sm" variant="soft" />
+                          <Icon3D icon={PieChart} tone="brand" size="sm" variant="soft" />
                           <div>
-                            <h2 className="text-[15px] font-semibold text-neutral-900">Tahsilat Dengesi</h2>
-                            <p className="text-[12px] text-neutral-500">Tahsilat ve açık alacak oranı</p>
+                            <h2 className="text-[15px] font-semibold text-neutral-900">Açık Alacak Dağılımı</h2>
+                            <p className="text-[12px] text-neutral-500">Alacakların müşteri sınıfına göre dağılımı</p>
                           </div>
                         </div>
                         <div className="flex-1 flex items-center justify-center">
@@ -864,55 +829,60 @@ export function App() {
                               viewBox="0 0 140 140"
                               className="w-full h-full -rotate-90"
                               role="img"
-                              aria-label={`Tahsilat %${collPct.toFixed(1)}, Açık Alacak %${openPct.toFixed(1)}`}
+                              aria-label={receivableSlices
+                                .filter((r) => r.amount > 0)
+                                .map((r) => `Sınıf ${r.grade} %${r.pct.toFixed(1)}`)
+                                .join(', ') || 'Açık alacak yok'}
                             >
-                              <defs>
-                                <linearGradient id="donutColl" x1="0" y1="0" x2="1" y2="1">
-                                  <stop offset="0%" stopColor="#34d399" />
-                                  <stop offset="100%" stopColor="#059669" />
-                                </linearGradient>
-                                <linearGradient id="donutOpen" x1="0" y1="0" x2="1" y2="1">
-                                  <stop offset="0%" stopColor="#ee7375" />
-                                  <stop offset="100%" stopColor="#cc2b31" />
-                                </linearGradient>
-                              </defs>
-                              <circle cx="70" cy="70" r={donutRadius} fill="none" stroke="url(#donutColl)" strokeWidth="16" />
-                              {openPct > 0 && (
-                                <circle
-                                  cx="70"
-                                  cy="70"
-                                  r={donutRadius}
-                                  fill="none"
-                                  stroke="url(#donutOpen)"
-                                  strokeWidth="16"
-                                  strokeDasharray={`${openArcLength} ${donutCircumference}`}
-                                  strokeLinecap="butt"
-                                />
-                              )}
+                              <circle cx="70" cy="70" r={donutRadius} fill="none" stroke="#f1f1f3" strokeWidth="18" />
+                              {receivableSlices
+                                .filter((r) => r.pct > 0)
+                                .map((r) => (
+                                  <circle
+                                    key={r.grade}
+                                    cx="70"
+                                    cy="70"
+                                    r={donutRadius}
+                                    fill="none"
+                                    stroke={gradeSliceColor[r.grade]}
+                                    strokeWidth="18"
+                                    strokeDasharray={`${(r.pct / 100) * donutCircumference} ${donutCircumference}`}
+                                    strokeDashoffset={-(r.offset / 100) * donutCircumference}
+                                  >
+                                    <title>{`Sınıf ${r.grade}: ${formatMoney(r.amount)} (%${r.pct.toFixed(1)})`}</title>
+                                  </circle>
+                                ))}
                             </svg>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                              <span className="text-[11px] font-medium text-neutral-500">Tahsil edildi</span>
-                              <span className="text-2xl font-semibold text-neutral-900 tabular-nums">
-                                %{collPct.toFixed(1)}
+                            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+                              <span className="text-[11px] font-medium text-neutral-500">Toplam alacak</span>
+                              <span className="text-[15px] font-semibold text-neutral-900 tabular-nums leading-tight">
+                                {formatMoney(receivableTotal)}
                               </span>
                             </div>
                           </div>
                         </div>
-                        <div className="space-y-2 text-[12px] tabular-nums">
-                          <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-2 text-neutral-600">
-                              <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600" />
-                              Toplam tahsilat
-                            </span>
-                            <span className="font-semibold text-neutral-900">{formatMoney(summary.total_collections)}</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-2 text-neutral-600">
-                              <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-brand-400 to-brand-600" />
-                              Açık alacak
-                            </span>
-                            <span className="font-semibold text-neutral-900">{formatMoney(summary.total_open_receivable)}</span>
-                          </div>
+                        <div className="space-y-1.5 text-[12px] tabular-nums">
+                          {receivableSlices.map((r) => (
+                            <button
+                              key={r.grade}
+                              type="button"
+                              onClick={() => {
+                                setGradeFilter(r.grade)
+                                handleNavigate('customers')
+                              }}
+                              className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-neutral-50 cursor-pointer"
+                            >
+                              <span className="inline-flex items-center gap-2 text-neutral-600">
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ background: gradeSliceColor[r.grade] }} />
+                                Sınıf {r.grade}
+                                <span className="text-neutral-400">· {r.count} cari</span>
+                              </span>
+                              <span className="text-right">
+                                <span className="font-semibold text-neutral-900">{formatMoney(r.amount)}</span>
+                                <span className="text-neutral-400 ml-1.5">%{r.pct.toFixed(1)}</span>
+                              </span>
+                            </button>
+                          ))}
                         </div>
                       </section>
                     </div>
@@ -927,7 +897,7 @@ export function App() {
                               id: 'delayed' as const,
                               label: 'Geciken Müşteriler',
                               icon: Clock,
-                              tone: 'orange' as const,
+                              tone: 'brand' as const,
                               count: delayedCount,
                               hint: 'Son ödemeden 35+ gün geçen borçlular',
                             },
@@ -935,7 +905,7 @@ export function App() {
                               id: 'risky' as const,
                               label: 'Riskli Müşteriler',
                               icon: ShieldAlert,
-                              tone: 'amber' as const,
+                              tone: 'brand' as const,
                               count: riskyCount,
                               hint: 'Yakın takip gerektiren cariler',
                             },
@@ -951,7 +921,7 @@ export function App() {
                               id: 'cities' as const,
                               label: 'Şehir Ortalamaları',
                               icon: MapPin,
-                              tone: 'teal' as const,
+                              tone: 'brand' as const,
                               count: summary.city_averages.length,
                               hint: 'Şehir bazında puan ve alacak',
                             },
@@ -977,51 +947,6 @@ export function App() {
                       </div>
                     </div>
 
-                    {/* Portfolio score scale */}
-                    <section className="surface p-6">
-                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                        <div className="flex items-center gap-4">
-                          <Icon3D icon={Gauge} tone={gradeTone(avgGrade)} size="lg" />
-                          <div>
-                            <h2 className="text-[15px] font-semibold text-neutral-900">Portföy Skor Ölçeği</h2>
-                            <p className="text-[12px] text-neutral-500">
-                              Ortalama not {avgScore.toFixed(2)} · {avgGradeText}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex-1 max-w-3xl space-y-2">
-                          <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-brand-500 via-amber-400 to-emerald-500 shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)]">
-                            <span
-                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white ring-[3px] ring-neutral-800 shadow-md"
-                              style={{ left: `${Math.min(100, Math.max(0, avgScore * 10))}%` }}
-                              aria-hidden="true"
-                            />
-                          </div>
-                          <div className="relative h-4 text-[11px] text-neutral-400 tabular-nums">
-                            {(
-                              [
-                                [0, '0'],
-                                [3, '3,0 · D'],
-                                [5, '5,0 · C'],
-                                [7, '7,0 · B'],
-                                [8.5, '8,5 · A'],
-                                [10, '10'],
-                              ] as const
-                            ).map(([v, label]) => (
-                              <span
-                                key={v}
-                                className={`absolute top-0 whitespace-nowrap ${
-                                  v === 0 ? '' : v === 10 ? '-translate-x-full' : '-translate-x-1/2'
-                                }`}
-                                style={{ left: `${v * 10}%` }}
-                              >
-                                {label}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </section>
                   </>
                 )
               )}
@@ -1031,7 +956,7 @@ export function App() {
             <div className="space-y-5 pb-20">
               <PageHeader
                 icon={Building2}
-                tone="indigo"
+                tone="brand"
                 title={
                   <>
                     Müşteriler <span className="text-neutral-400 font-normal">({filteredCustomers.length})</span>
@@ -1208,7 +1133,7 @@ export function App() {
                                 }`}
                               />
                             )}
-                            <Icon3D icon={Building2} tone={gradeTone(c.risk_grade)} size="md" />
+                            <Icon3D icon={Building2} tone="brand" size="md" />
                             <div className="min-w-0 flex-1">
                               <button
                                 type="button"
@@ -1340,7 +1265,7 @@ export function App() {
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                     archiveView === 'active'
-                      ? 'bg-ink-900 text-white shadow-md'
+                      ? 'btn-primary text-white'
                       : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
                   }`}
                 >
@@ -1363,7 +1288,7 @@ export function App() {
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                     archiveView === 'archived'
-                      ? 'bg-ink-900 text-white shadow-md'
+                      ? 'btn-primary text-white'
                       : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
                   }`}
                 >
