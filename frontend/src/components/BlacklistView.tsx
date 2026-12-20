@@ -10,27 +10,17 @@ import type { CustomerSummary } from '../types'
 import {
   formatDateTr,
   formatMoney,
+  getCustomerLaneAndReason,
   gradeBadgeClass,
   isSneakyDebtCustomer,
 } from '../utils/format'
 
 export const BLACKLIST_MID_OVERDUE_DAYS = 40
 export const BLACKLIST_CRITICAL_OVERDUE_DAYS = 60
-export const BLACKLIST_MIN_SCORE = 6
-
-export function isOverdueThresholdExceeded(c: CustomerSummary): boolean {
-  if (c.net_balance <= 0) return false
-  if (c.oldest_open_age_days > BLACKLIST_CRITICAL_OVERDUE_DAYS) return true
-  return c.score_out_of_10 < 7 && c.oldest_open_age_days > BLACKLIST_MID_OVERDUE_DAYS
-}
-
-export function isLowScoreBlacklisted(c: CustomerSummary): boolean {
-  return c.score_out_of_10 < BLACKLIST_MIN_SCORE
-}
 
 export function isBlacklistedCustomer(c: CustomerSummary): boolean {
   if (c.is_archived) return false
-  return isOverdueThresholdExceeded(c) || isLowScoreBlacklisted(c)
+  return c.risk_grade === 'D' || c.risk_grade === 'E'
 }
 
 interface BlacklistViewProps {
@@ -38,7 +28,7 @@ interface BlacklistViewProps {
   onSelectCustomer: (customerId: number) => void
 }
 
-type ReasonFilter = 'ALL' | 'OVERDUE' | 'LOW_SCORE' | 'BOTH'
+type GradeFilter = 'ALL' | 'D' | 'E'
 type BlacklistSort = 'score_asc' | 'overdue_desc' | 'balance_desc' | 'name_asc'
 
 export function BlacklistView({
@@ -46,18 +36,15 @@ export function BlacklistView({
   onSelectCustomer,
 }: BlacklistViewProps) {
   const [searchQuery, setSearchQuery] = useState('')
-  const [reasonFilter, setReasonFilter] = useState<ReasonFilter>('ALL')
+  const [gradeFilter, setGradeFilter] = useState<GradeFilter>('ALL')
   const [cityFilter, setCityFilter] = useState('ALL')
   const [sortBy, setSortBy] = useState<BlacklistSort>('score_asc')
 
   const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 
   const blacklistedAll = customers.filter(isBlacklistedCustomer)
-  const overdueOnlyCount = blacklistedAll.filter(isOverdueThresholdExceeded).length
-  const lowScoreCount = blacklistedAll.filter(isLowScoreBlacklisted).length
-  const bothCount = blacklistedAll.filter(
-    (c) => isOverdueThresholdExceeded(c) && isLowScoreBlacklisted(c)
-  ).length
+  const gradeDCount = blacklistedAll.filter((c) => c.risk_grade === 'D').length
+  const gradeECount = blacklistedAll.filter((c) => c.risk_grade === 'E').length
 
   const totalBlacklistedBalance = blacklistedAll.reduce(
     (sum, c) => sum + Math.max(0, c.net_balance),
@@ -70,11 +57,7 @@ export function BlacklistView({
 
   const filtered = blacklistedAll
     .filter((c) => {
-      const overdue = isOverdueThresholdExceeded(c)
-      const lowScore = isLowScoreBlacklisted(c)
-      if (reasonFilter === 'OVERDUE' && !overdue) return false
-      if (reasonFilter === 'LOW_SCORE' && !lowScore) return false
-      if (reasonFilter === 'BOTH' && !(overdue && lowScore)) return false
+      if (gradeFilter !== 'ALL' && c.risk_grade !== gradeFilter) return false
 
       if (cityFilter !== 'ALL') {
         if (cityFilter === 'NONE' && c.city !== null) return false
@@ -115,10 +98,8 @@ export function BlacklistView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Puanı <strong>{BLACKLIST_MIN_SCORE},00&apos;ın altında</strong> olanlar, puanı 7&apos;nin
-            altında olup açık borcu <strong>{BLACKLIST_MID_OVERDUE_DAYS} günü</strong> geçenler veya
-            sınıfı fark etmeksizin açık borcu <strong>{BLACKLIST_CRITICAL_OVERDUE_DAYS} günü</strong>{' '}
-            aşan aktif cariler listelenir.
+            Yalnızca risk sınıfı <strong>D (3,00–4,99)</strong> ve <strong>E (&lt;3,00)</strong> olan
+            aktif müşteriler kara listeye alınır.
           </p>
         </div>
 
@@ -138,17 +119,16 @@ export function BlacklistView({
           {(
             [
               { id: 'ALL', label: `Tümü (${blacklistedAll.length})` },
-              { id: 'OVERDUE', label: `Kritik Gecikme (${overdueOnlyCount})` },
-              { id: 'LOW_SCORE', label: `Puan < 6 (${lowScoreCount})` },
-              { id: 'BOTH', label: `Her İkisi (${bothCount})` },
-            ] as { id: ReasonFilter; label: string }[]
+              { id: 'D', label: `Sınıf D (${gradeDCount})` },
+              { id: 'E', label: `Sınıf E (${gradeECount})` },
+            ] as { id: GradeFilter; label: string }[]
           ).map((tab) => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setReasonFilter(tab.id)}
+              onClick={() => setGradeFilter(tab.id)}
               className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                reasonFilter === tab.id
+                gradeFilter === tab.id
                   ? 'bg-[#e60000] text-white shadow-2xs'
                   : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
               }`}
@@ -206,9 +186,7 @@ export function BlacklistView({
           <Ban className="w-8 h-8 text-emerald-600 mx-auto" />
           <h2 className="text-sm font-bold text-neutral-900">Kara listede müşteri yok</h2>
           <p className="text-xs text-neutral-500">
-            Şu anda puanı {BLACKLIST_MIN_SCORE},00 altında veya kritik gecikme eşiklerini (
-            {BLACKLIST_MID_OVERDUE_DAYS} / {BLACKLIST_CRITICAL_OVERDUE_DAYS} gün) aşan aktif cari
-            bulunmuyor.
+            Şu anda Sınıf D veya Sınıf E risk grubunda aktif cari bulunmuyor.
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -219,7 +197,7 @@ export function BlacklistView({
           <button
             type="button"
             onClick={() => {
-              setReasonFilter('ALL')
+              setGradeFilter('ALL')
               setCityFilter('ALL')
               setSearchQuery('')
             }}
@@ -231,8 +209,11 @@ export function BlacklistView({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((c) => {
-            const overdue = isOverdueThresholdExceeded(c)
-            const lowScore = isLowScoreBlacklisted(c)
+            const overdue40 =
+              c.net_balance > 0 &&
+              c.son_odemeden_gecen_gun !== null &&
+              c.son_odemeden_gecen_gun > BLACKLIST_MID_OVERDUE_DAYS
+            const laneInfo = getCustomerLaneAndReason(c)
             return (
               <article
                 key={c.id}
@@ -271,15 +252,13 @@ export function BlacklistView({
 
                   {/* Blacklist Reason Badges */}
                   <div className="flex flex-wrap gap-1.5">
-                    {overdue && (
+                    <span className="inline-flex items-center rounded-md bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                      Sınıf {c.risk_grade} (Kara Liste)
+                    </span>
+                    {overdue40 && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[#e60000]">
                         <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                        Açık Borç: {c.oldest_open_age_days}g
-                      </span>
-                    )}
-                    {lowScore && (
-                      <span className="inline-flex items-center rounded-md bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">
-                        Düşük Puan (&lt;{BLACKLIST_MIN_SCORE})
+                        {c.son_odemeden_gecen_gun}g Ödeme Yok
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
@@ -331,7 +310,7 @@ export function BlacklistView({
                       <div className="mt-0.5 inline-flex items-center gap-1">
                         <span
                           className={
-                            overdue
+                            overdue40
                               ? 'font-extrabold text-[#e60000] animate-overdue-blink'
                               : 'font-bold text-neutral-900'
                           }
@@ -340,7 +319,7 @@ export function BlacklistView({
                             ? `${c.son_odemeden_gecen_gun} gün`
                             : '-'}
                         </span>
-                        {overdue && (
+                        {overdue40 && (
                           <AlertTriangle
                             className="w-3.5 h-3.5 text-yellow-500 fill-yellow-300 shrink-0"
                             aria-hidden="true"
@@ -349,6 +328,16 @@ export function BlacklistView({
                       </div>
                     </div>
                   </div>
+                </div>
+
+                <div className="relative z-10 rounded-lg bg-red-50/70 border border-red-200/80 px-2.5 py-2 text-[10px] leading-relaxed text-neutral-700 space-y-0.5">
+                  <div className="flex items-center gap-1.5 font-bold text-neutral-900">
+                    <span className={`inline-flex rounded border px-1.5 py-0.2 text-[9px] ${laneInfo.laneBadgeClass}`}>
+                      {laneInfo.primaryLane}
+                    </span>
+                    <span className="truncate">{laneInfo.laneReasons[0]}</span>
+                  </div>
+                  <p className="text-neutral-600">{laneInfo.scoreExplanation}</p>
                 </div>
 
                 <div className="relative z-10 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-xs tabular-nums">

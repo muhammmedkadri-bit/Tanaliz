@@ -10,15 +10,13 @@ import type { CustomerSummary } from '../types'
 import {
   formatDateTr,
   formatMoney,
+  getCustomerLaneAndReason,
   gradeBadgeClass,
   isSneakyDebtCustomer,
 } from '../utils/format'
 import {
-  BLACKLIST_CRITICAL_OVERDUE_DAYS,
   BLACKLIST_MID_OVERDUE_DAYS,
   isBlacklistedCustomer,
-  isLowScoreBlacklisted,
-  isOverdueThresholdExceeded,
 } from './BlacklistView'
 
 export const RISKY_MAX_SCORE_EXCLUSIVE = 7
@@ -26,7 +24,7 @@ export const RISKY_PAYMENT_AVG_DAYS = 35
 export const DELAY_WATCH_DAYS = 35
 
 export function isMidRiskScore(c: CustomerSummary): boolean {
-  return c.score_out_of_10 >= 6 && c.score_out_of_10 < RISKY_MAX_SCORE_EXCLUSIVE
+  return c.score_out_of_10 >= 5 && c.score_out_of_10 < RISKY_MAX_SCORE_EXCLUSIVE
 }
 
 export function isSlowPaymentAvg(c: CustomerSummary): boolean {
@@ -41,8 +39,7 @@ export function isGoodGradeDelayWatch(c: CustomerSummary): boolean {
   return (
     c.score_out_of_10 >= 7 &&
     c.net_balance > 0 &&
-    c.oldest_open_age_days > DELAY_WATCH_DAYS &&
-    c.oldest_open_age_days <= BLACKLIST_CRITICAL_OVERDUE_DAYS
+    c.oldest_open_age_days > DELAY_WATCH_DAYS
   )
 }
 
@@ -138,11 +135,9 @@ export function RiskyCustomersView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Kara liste kriterleri (puan <strong>&lt; 6</strong>, puan &lt; 7 ve{' '}
-            <strong>{BLACKLIST_MID_OVERDUE_DAYS}+ gün</strong> veya tüm sınıflarda{' '}
-            <strong>{BLACKLIST_CRITICAL_OVERDUE_DAYS}+ gün</strong> açık borç), puanı{' '}
-            <strong>6,00–6,99</strong> arası olanlar, <strong>ödeme ortalaması {RISKY_PAYMENT_AVG_DAYS}+ gün</strong>{' '}
-            ve A–B sınıfı <strong>{DELAY_WATCH_DAYS}–{BLACKLIST_CRITICAL_OVERDUE_DAYS} gün gecikme takibi</strong> carileri listelenir.
+            Kara liste (Sınıf D &amp; E), puanı <strong>5,00–6,99</strong> arası olanlar,{' '}
+            <strong>ödeme ortalaması {RISKY_PAYMENT_AVG_DAYS}+ gün</strong> olanlar ve açık
+            faturası <strong>{DELAY_WATCH_DAYS}+ gün</strong> bekleyen cariler listelenir.
           </p>
         </div>
 
@@ -162,9 +157,9 @@ export function RiskyCustomersView({
           {(
             [
               { id: 'ALL', label: `Tümü (${riskyAll.length})` },
-              { id: 'BLACKLIST', label: `Kara Liste Kriteri (${blacklistCount})` },
+              { id: 'BLACKLIST', label: `Kara Liste D/E (${blacklistCount})` },
               { id: 'DELAY_WATCH', label: `A–B Gecikme Takibi (${delayWatchCount})` },
-              { id: 'SCORE_6_7', label: `Puan 6–6,99 (${midScoreCount})` },
+              { id: 'SCORE_6_7', label: `Puan 5–6,99 (${midScoreCount})` },
               { id: 'SLOW_PAY', label: `Ödeme Ort. > 35g (${slowPayCount})` },
             ] as { id: RiskyFilter; label: string }[]
           ).map((tab) => (
@@ -255,12 +250,15 @@ export function RiskyCustomersView({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((c) => {
-            const overdue = isOverdueThresholdExceeded(c)
-            const lowScore = isLowScoreBlacklisted(c)
+            const overdue =
+              c.net_balance > 0 &&
+              c.son_odemeden_gecen_gun !== null &&
+              c.son_odemeden_gecen_gun > BLACKLIST_MID_OVERDUE_DAYS
             const midScore = isMidRiskScore(c)
             const slowPay = isSlowPaymentAvg(c)
             const delayWatch = isGoodGradeDelayWatch(c)
             const isBlk = isBlacklistedCustomer(c)
+            const laneInfo = getCustomerLaneAndReason(c)
 
             return (
               <article
@@ -308,25 +306,25 @@ export function RiskyCustomersView({
 
                   {/* Risk Reason Badges */}
                   <div className="flex flex-wrap gap-1.5">
+                    {isBlk && (
+                      <span className="inline-flex items-center rounded-md bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                        Kara Liste (Sınıf {c.risk_grade})
+                      </span>
+                    )}
                     {overdue && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[#e60000]">
                         <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                        Kritik Borç Yaşı: {c.oldest_open_age_days}g
+                        {c.son_odemeden_gecen_gun}g Ödeme Yok
                       </span>
                     )}
                     {delayWatch && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                        İyi Puan / Gecikme Takibi ({c.oldest_open_age_days}g)
-                      </span>
-                    )}
-                    {lowScore && (
-                      <span className="inline-flex items-center rounded-md bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">
-                        Puan &lt; 6
+                        Açık Borç: {c.oldest_open_age_days}g
                       </span>
                     )}
                     {midScore && (
                       <span className="inline-flex items-center rounded-md bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                        Puan 6–6,99
+                        Puan 5–6,99
                       </span>
                     )}
                     {slowPay && (
@@ -404,6 +402,16 @@ export function RiskyCustomersView({
                       </div>
                     </div>
                   </div>
+                </div>
+
+                <div className="relative z-10 rounded-lg bg-neutral-50 border border-neutral-200 px-2.5 py-2 text-[10px] leading-relaxed text-neutral-700 space-y-0.5">
+                  <div className="flex items-center gap-1.5 font-bold text-neutral-900">
+                    <span className={`inline-flex rounded border px-1.5 py-0.2 text-[9px] ${laneInfo.laneBadgeClass}`}>
+                      {laneInfo.primaryLane}
+                    </span>
+                    <span className="truncate">{laneInfo.laneReasons[0]}</span>
+                  </div>
+                  <p className="text-neutral-600">{laneInfo.scoreExplanation}</p>
                 </div>
 
                 <div className="relative z-10 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-xs tabular-nums">
