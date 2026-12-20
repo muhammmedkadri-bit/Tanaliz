@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { UserPlus } from 'lucide-react'
+import { ShieldCheck, UserPlus } from 'lucide-react'
+import { Icon3D, PageHeader } from './ui/Icon3D'
 import { api } from '../api'
 import type { User, UserRole } from '../types'
 import { roleLabel } from '../utils/format'
@@ -75,10 +76,16 @@ export function UsersView({ currentUser }: UsersViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-neutral-200 p-6">
-        <div className="flex items-center gap-2.5 mb-4">
-          <UserPlus className="w-5 h-5 text-[#e60000]" />
-          <h2 id={formHeadingId} className="text-base font-bold text-neutral-900">
+      <PageHeader
+        icon={ShieldCheck}
+        tone="violet"
+        title="Ekip & Yetkiler"
+        description="Ekip üyelerini ekleyin, rollerini ve erişimlerini yönetin."
+      />
+      <div className="surface p-6">
+        <div className="flex items-center gap-3 mb-5">
+          <Icon3D icon={UserPlus} tone="violet" size="sm" variant="soft" />
+          <h2 id={formHeadingId} className="text-[15px] font-semibold text-neutral-900">
             Yeni Ekip Üyesi Ekle
           </h2>
         </div>
@@ -157,7 +164,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] text-white text-sm font-semibold px-4 py-2 cursor-pointer"
+              className="rounded-lg btn-primary text-white text-sm font-semibold px-4 py-2 cursor-pointer"
             >
               Ekle
             </button>
@@ -165,12 +172,12 @@ export function UsersView({ currentUser }: UsersViewProps) {
         </form>
 
         <div role="status" aria-live="polite" className="mt-3">
-          {error && <p className="text-xs font-medium text-[#e60000]">{error}</p>}
+          {error && <p className="text-xs font-medium text-brand-600">{error}</p>}
           {statusMsg && <p className="text-xs font-medium text-emerald-700">{statusMsg}</p>}
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-neutral-200 overflow-hidden">
+      <div className="surface overflow-hidden">
         <div className="px-6 py-4 border-b border-neutral-200">
           <h3 id={tableCaptionId} className="text-sm font-bold text-neutral-900">
             Şirket Kullanıcıları ({users.length})
@@ -233,7 +240,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
                         <button
                           type="button"
                           onClick={() => handleToggleActive(u)}
-                          className="text-xs font-semibold text-[#e60000] hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-brand-600 hover:underline cursor-pointer"
                         >
                           {u.is_active ? 'Pasife Al' : 'Aktifleştir'}
                         </button>

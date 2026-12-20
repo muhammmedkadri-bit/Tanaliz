@@ -49,7 +49,7 @@ export function gradeBadgeClass(grade: string): string {
     case 'D':
       return 'bg-orange-50 text-orange-800 border-orange-200'
     default:
-      return 'bg-red-50 text-[#e60000] border-red-200'
+      return 'bg-red-50 text-brand-600 border-red-200'
   }
 }
 
@@ -64,7 +64,7 @@ export function gradeTextColor(grade: string): string {
     case 'D':
       return 'text-orange-600'
     default:
-      return 'text-[#e60000]'
+      return 'text-brand-600'
   }
 }
 
@@ -77,32 +77,32 @@ export function gradeDetailTheme(grade: string): {
     case 'A':
       return {
         outerBorder: 'border-emerald-600',
-        scoreBox: 'bg-emerald-50/75 border-2 border-emerald-500',
+        scoreBox: 'bg-emerald-50/75 border border-emerald-200',
         scoreText: 'text-emerald-600',
       }
     case 'B':
       return {
         outerBorder: 'border-teal-600',
-        scoreBox: 'bg-teal-50/75 border-2 border-teal-500',
+        scoreBox: 'bg-teal-50/75 border border-teal-200',
         scoreText: 'text-teal-600',
       }
     case 'C':
       return {
         outerBorder: 'border-amber-500',
-        scoreBox: 'bg-amber-50/75 border-2 border-amber-500',
+        scoreBox: 'bg-amber-50/75 border border-amber-200',
         scoreText: 'text-amber-600',
       }
     case 'D':
       return {
         outerBorder: 'border-orange-500',
-        scoreBox: 'bg-orange-50/75 border-2 border-orange-500',
+        scoreBox: 'bg-orange-50/75 border border-orange-200',
         scoreText: 'text-orange-600',
       }
     default:
       return {
-        outerBorder: 'border-[#e60000]',
-        scoreBox: 'bg-[#fff5f5]/80 border-2 border-[#e60000]',
-        scoreText: 'text-[#e60000]',
+        outerBorder: 'border-brand-600',
+        scoreBox: 'bg-brand-50/70 border border-brand-200',
+        scoreText: 'text-brand-600',
       }
   }
 }
@@ -139,9 +139,9 @@ export function scoreCardTheme(grade: string): {
       }
     default:
       return {
-        card: 'border-[#e60000] bg-red-50/45 hover:border-[#b30000]',
-        topBar: 'bg-[#e60000]',
-        watermark: 'text-[#e60000]/[0.09] group-hover:text-[#e60000]/[0.15]',
+        card: 'border-brand-600 bg-red-50/45 hover:border-brand-800',
+        topBar: 'bg-brand-600',
+        watermark: 'text-brand-600/[0.09] group-hover:text-brand-600/[0.15]',
       }
   }
 }
@@ -149,7 +149,7 @@ export function scoreCardTheme(grade: string): {
 export function limitStatusBadge(status: string): { label: string; className: string } {
   switch (status) {
     case 'ASILDI':
-      return { label: 'Limit Aşıldı', className: 'bg-red-50 text-[#e60000] border-red-200' }
+      return { label: 'Limit Aşıldı', className: 'bg-red-50 text-brand-600 border-red-200' }
     case 'UYARI':
       return { label: 'Limit Sınırında', className: 'bg-amber-50 text-amber-800 border-amber-200' }
     case 'NORMAL':
@@ -252,7 +252,7 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   let laneBadgeClass: string
   if (isBlk) {
     primaryLane = 'Kara Liste'
-    laneBadgeClass = 'bg-red-100 text-[#e60000] border-red-300'
+    laneBadgeClass = 'bg-red-100 text-brand-600 border-red-300'
   } else if (isDelayed) {
     primaryLane = 'Geciken'
     laneBadgeClass = 'bg-orange-100 text-orange-900 border-orange-300'

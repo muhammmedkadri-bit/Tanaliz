@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { AlertTriangle, CheckCircle2, FileUp, Loader2, X } from 'lucide-react'
+import { Icon3D } from './ui/Icon3D'
 import { api } from '../api'
 import type { UploadResponse, UploadResultItem } from '../types'
 import { formatMoney } from '../utils/format'
@@ -192,8 +193,10 @@ export function UploadDialog({
       className="w-full max-w-2xl rounded-2xl bg-white p-0 shadow-xl border border-neutral-200 text-neutral-900"
     >
       <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
-        <div>
-          <h1 id={titleId} className="text-base font-bold text-neutral-900">
+        <div className="flex items-center gap-3.5">
+          <Icon3D icon={FileUp} tone="brand" size="md" />
+          <div>
+          <h1 id={titleId} className="text-base font-semibold text-neutral-900">
             Paraşüt Cari Ekstre PDF Yükle
           </h1>
           <p className="text-xs text-neutral-500 mt-0.5">
@@ -201,6 +204,7 @@ export function UploadDialog({
               ? `Hedef cari: ${fixedCustomerName} (mükerrer satırlar otomatik atlanır)`
               : `Tek seferde ${MAX_UPLOAD_FILES} PDF'e kadar yükleyin; paketler halinde güvenle analiz edilir.`}
           </p>
+          </div>
         </div>
         <button
           type="button"
@@ -224,11 +228,11 @@ export function UploadDialog({
             onDrop={handleDrop}
             className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
               dragging
-                ? 'border-[#e60000] bg-red-50/50'
+                ? 'border-brand-600 bg-red-50/50'
                 : 'border-neutral-300 bg-neutral-50 hover:border-neutral-400'
             }`}
           >
-            <FileUp className="w-8 h-8 text-[#e60000] mx-auto mb-2" />
+            <FileUp className="w-8 h-8 text-brand-600 mx-auto mb-2" />
             <p className="text-sm font-medium text-neutral-800">
               Paraşüt PDF ekstrelerini buraya sürükleyin veya seçin
             </p>
@@ -265,7 +269,7 @@ export function UploadDialog({
               <button
                 type="button"
                 onClick={() => setSelectedFiles([])}
-                className="text-[#e60000] hover:underline cursor-pointer"
+                className="text-brand-600 hover:underline cursor-pointer"
               >
                 Temizle
               </button>
@@ -290,7 +294,7 @@ export function UploadDialog({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-medium text-[#e60000]"
+            className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-medium text-brand-600"
           >
             {error}
           </div>
@@ -301,12 +305,12 @@ export function UploadDialog({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-2xl border border-[#e60000]/30 bg-red-50/30 p-6 space-y-4"
+            className="rounded-2xl border border-brand-600/30 bg-red-50/30 p-6 space-y-4"
           >
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#fff5f5] border border-[#e60000]/30 flex items-center justify-center shrink-0">
-                  <Loader2 className="w-5 h-5 text-[#e60000] animate-spin" />
+                <div className="w-10 h-10 rounded-full bg-brand-50 border border-brand-600/30 flex items-center justify-center shrink-0">
+                  <Loader2 className="w-5 h-5 text-brand-600 animate-spin" />
                 </div>
                 <div>
                   <p className="text-sm font-bold text-neutral-900">
@@ -323,7 +327,7 @@ export function UploadDialog({
                   {liveOkCount} Başarılı
                 </span>
                 {liveErrCount > 0 && (
-                  <span className="rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[#e60000]">
+                  <span className="rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-brand-600">
                     {liveErrCount} Hatalı
                   </span>
                 )}
@@ -332,7 +336,7 @@ export function UploadDialog({
 
             <div className="h-2.5 w-full rounded-full bg-neutral-200 overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#e60000] transition-all duration-300"
+                className="h-full rounded-full bg-brand-600 transition-all duration-300"
                 style={{ width: `${Math.max(4, progressPct)}%` }}
               />
             </div>
@@ -365,7 +369,7 @@ export function UploadDialog({
                   </svg>
                 </div>
                 <div>
-                  <h2 className="text-base font-extrabold text-emerald-950">
+                  <h2 className="text-base font-semibold text-emerald-950">
                     Analiz tamamlandı
                   </h2>
                   <p className="text-xs text-emerald-800 mt-0.5 tabular-nums">
@@ -404,7 +408,7 @@ export function UploadDialog({
                   onClick={() => setResultFilter('error')}
                   className={`px-2.5 py-1 rounded-md cursor-pointer ${
                     resultFilter === 'error'
-                      ? 'bg-[#e60000] text-white'
+                      ? 'bg-brand-600 text-white'
                       : 'text-neutral-600 hover:text-neutral-900'
                   }`}
                 >
@@ -427,7 +431,7 @@ export function UploadDialog({
                     {item.status === 'ok' ? (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                     ) : (
-                      <AlertTriangle className="w-4 h-4 text-[#e60000] shrink-0 mt-0.5" />
+                      <AlertTriangle className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="font-bold truncate">{item.filename}</p>
@@ -463,7 +467,7 @@ export function UploadDialog({
           <button
             type="button"
             onClick={handleAbort}
-            className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-[#e60000] hover:bg-red-50 cursor-pointer"
+            className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-brand-600 hover:bg-red-50 cursor-pointer"
           >
             Durdur
           </button>
@@ -485,7 +489,7 @@ export function UploadDialog({
                   setLiveResults([])
                   setError(null)
                 }}
-                className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-5 py-2 text-xs font-semibold text-white shadow-xs cursor-pointer"
+                className="rounded-lg btn-primary px-5 py-2 text-xs font-semibold text-white shadow-xs cursor-pointer"
               >
                 Yeni PDF&apos;ler Yükle
               </button>
@@ -494,7 +498,7 @@ export function UploadDialog({
                 type="button"
                 disabled={selectedFiles.length === 0}
                 onClick={() => void handleUpload()}
-                className="rounded-lg bg-[#e60000] hover:bg-[#cc0000] disabled:opacity-50 px-5 py-2 text-xs font-semibold text-white shadow-xs cursor-pointer"
+                className="rounded-lg btn-primary disabled:opacity-50 px-5 py-2 text-xs font-semibold text-white shadow-xs cursor-pointer"
               >
                 Yükle ve Analiz Et ({selectedFiles.length})
               </button>
