@@ -214,10 +214,9 @@ export function CustomerDetailView({
   } = detail
   const cur = customer.currency
   const detailTheme = gradeDetailTheme(score.risk_grade)
-  const isOverdue40 =
-    fifo.net_balance > 0 &&
-    statistics.son_odemeden_gecen_gun !== null &&
-    statistics.son_odemeden_gecen_gun > 40
+  const bakiye = score.bakiye_metrikleri ?? null
+  const odemesizGun = bakiye && fifo.net_balance > 0 ? bakiye.odemesiz_borclu_gun : null
+  const isOverdue40 = bakiye !== null && bakiye.gecikme_durumu !== 'NORMAL'
 
   const filteredTxs = [...transactions]
     .filter((t) => {
@@ -389,9 +388,9 @@ export function CustomerDetailView({
                 •
               </span>
               <span className="text-[11px] text-neutral-600 inline-flex items-center gap-1">
-                {statistics.son_odemeden_gecen_gun !== null ? (
+                {odemesizGun !== null ? (
                   <>
-                    <span>Son ödemeden geçen:</span>
+                    <span>Ödemesiz borçlu gün:</span>
                     <span
                       className={
                         isOverdue40
@@ -399,12 +398,12 @@ export function CustomerDetailView({
                           : 'font-semibold text-neutral-800'
                       }
                     >
-                      {statistics.son_odemeden_gecen_gun} gün
+                      {odemesizGun} gün
                     </span>
                     {isOverdue40 && (
                       <AlertTriangle
                         className="w-3.5 h-3.5 text-yellow-500 fill-yellow-300 shrink-0"
-                        aria-label="Son ödemeden 40 günden fazla süre geçti"
+                        aria-label="Borçluyken 35 günlük vade aşıldı"
                       />
                     )}
                   </>

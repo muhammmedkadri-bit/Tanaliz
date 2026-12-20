@@ -13,14 +13,13 @@ import {
   getCustomerLaneAndReason,
   gradeBadgeClass,
   isSneakyDebtCustomer,
+  KARA_LISTE_GUN,
+  VADE_GUN,
 } from '../utils/format'
-
-export const BLACKLIST_MID_OVERDUE_DAYS = 40
-export const BLACKLIST_CRITICAL_OVERDUE_DAYS = 60
 
 export function isBlacklistedCustomer(c: CustomerSummary): boolean {
   if (c.is_archived) return false
-  return c.risk_grade === 'D' || c.risk_grade === 'E'
+  return c.risk_grade === 'D' || c.risk_grade === 'E' || c.gecikme_durumu === 'KARA_LISTE'
 }
 
 interface BlacklistViewProps {
@@ -78,7 +77,7 @@ export function BlacklistView({
         case 'score_asc':
           return a.score_out_of_10 - b.score_out_of_10
         case 'overdue_desc':
-          return (b.son_odemeden_gecen_gun ?? -1) - (a.son_odemeden_gecen_gun ?? -1)
+          return b.odemesiz_borclu_gun - a.odemesiz_borclu_gun
         case 'balance_desc':
           return b.net_balance - a.net_balance
         case 'name_asc':
@@ -98,8 +97,9 @@ export function BlacklistView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Yalnızca risk sınıfı <strong>D (3,00–4,99)</strong> ve <strong>E (&lt;3,00)</strong> olan
-            aktif müşteriler kara listeye alınır.
+            Borçluyken <strong>{KARA_LISTE_GUN}+ gün</strong> ödeme yapmayan veya risk sınıfı{' '}
+            <strong>D (3,00–4,99)</strong> ya da <strong>E (&lt;3,00)</strong> olan aktif müşteriler
+            kara listeye alınır.
           </p>
         </div>
 
@@ -186,7 +186,7 @@ export function BlacklistView({
           <Ban className="w-8 h-8 text-emerald-600 mx-auto" />
           <h2 className="text-sm font-bold text-neutral-900">Kara listede müşteri yok</h2>
           <p className="text-xs text-neutral-500">
-            Şu anda Sınıf D veya Sınıf E risk grubunda aktif cari bulunmuyor.
+            Şu anda Sınıf D/E veya borçluyken {KARA_LISTE_GUN}+ gün ödemesiz aktif cari bulunmuyor.
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -211,8 +211,7 @@ export function BlacklistView({
           {filtered.map((c) => {
             const overdue40 =
               c.net_balance > 0 &&
-              c.son_odemeden_gecen_gun !== null &&
-              c.son_odemeden_gecen_gun > BLACKLIST_MID_OVERDUE_DAYS
+              c.odemesiz_borclu_gun > VADE_GUN
             const laneInfo = getCustomerLaneAndReason(c)
             return (
               <article
@@ -258,7 +257,7 @@ export function BlacklistView({
                     {overdue40 && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[#e60000]">
                         <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                        {c.son_odemeden_gecen_gun}g Ödeme Yok
+                        {c.odemesiz_borclu_gun}g Ödeme Yok
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
@@ -300,12 +299,12 @@ export function BlacklistView({
                         Son Ödeme
                       </span>
                       <span className="font-medium text-neutral-800 mt-0.5 block">
-                        {formatDateTr(c.son_odeme_tarihi)}
+                        {formatDateTr(c.son_gercek_odeme_tarihi)}
                       </span>
                     </div>
                     <div>
                       <span className="text-[10px] font-bold uppercase text-neutral-900 block">
-                        Geçen Gün
+                        Ödemesiz Gün
                       </span>
                       <div className="mt-0.5 inline-flex items-center gap-1">
                         <span
@@ -315,8 +314,8 @@ export function BlacklistView({
                               : 'font-bold text-neutral-900'
                           }
                         >
-                          {c.son_odemeden_gecen_gun !== null
-                            ? `${c.son_odemeden_gecen_gun} gün`
+                          {c.odemesiz_borclu_gun !== null
+                            ? `${c.odemesiz_borclu_gun} gün`
                             : '-'}
                         </span>
                         {overdue40 && (
@@ -342,7 +341,7 @@ export function BlacklistView({
 
                 <div className="relative z-10 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-xs tabular-nums">
                   <span className="text-[11px] font-bold text-neutral-900">
-                    Eritme: {c.blended_debt_days.toFixed(1)}g
+                    Tahsil: {c.ortalama_tahsil_suresi_gun !== null ? `${c.ortalama_tahsil_suresi_gun.toFixed(0)}g` : '—'}
                   </span>
                   <span className="text-xs font-semibold text-[#e60000] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
                     Detay <ArrowRight className="w-3.5 h-3.5" />

@@ -241,7 +241,7 @@ export function App() {
         case 'sales_desc':
           return b.satis_faturasi_tutari - a.satis_faturasi_tutari
         case 'days_desc':
-          return b.blended_debt_days - a.blended_debt_days
+          return (b.ortalama_tahsil_suresi_gun ?? -1) - (a.ortalama_tahsil_suresi_gun ?? -1)
         case 'name_asc':
           return collator.compare(a.name, b.name)
       }
@@ -939,7 +939,7 @@ export function App() {
                       <option value="score_desc">Puan: Yüksek → Düşük</option>
                       <option value="balance_desc">Açık Bakiye: En Yüksek</option>
                       <option value="sales_desc">Toplam Ciro: En Yüksek</option>
-                      <option value="days_desc">Eritme Hızı: En Yavaş</option>
+                      <option value="days_desc">Tahsil Süresi: En Uzun</option>
                       <option value="name_asc">İsim: A → Z</option>
                     </select>
                   </search>
@@ -1036,10 +1036,7 @@ export function App() {
                     const theme = scoreCardTheme(c.risk_grade)
                     const isSelected = selectedIds.includes(c.id)
                     const showCheckbox = isSelected || selectedIds.length > 0
-                    const isOverdue40 =
-                      c.net_balance > 0 &&
-                      c.son_odemeden_gecen_gun !== null &&
-                      c.son_odemeden_gecen_gun > 40
+                    const isOverdue40 = c.gecikme_durumu !== 'NORMAL'
                     return (
                       <article
                         key={c.id}
@@ -1137,7 +1134,7 @@ export function App() {
                             </div>
                           </div>
 
-                          {/* 3-Part Row: Son Alış | Son Ödeme | Geçen Gün */}
+                          {/* 3-Part Row: Son Alış | Son Ödeme | Ödemesiz Gün */}
                           <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-neutral-200/70 text-[11px] tabular-nums">
                             <div>
                               <span className="text-[10px] font-bold uppercase text-neutral-900 block">
@@ -1153,13 +1150,13 @@ export function App() {
                                 Son Ödeme
                               </span>
                               <span className="font-medium text-neutral-800 mt-0.5 block">
-                                {formatDateTr(c.son_odeme_tarihi)}
+                                {formatDateTr(c.son_gercek_odeme_tarihi)}
                               </span>
                             </div>
 
                             <div>
                               <span className="text-[10px] font-bold uppercase text-neutral-900 block">
-                                Geçen Gün
+                                Ödemesiz Gün
                               </span>
                               <div className="mt-0.5 inline-flex items-center gap-1">
                                 <span
@@ -1169,14 +1166,12 @@ export function App() {
                                       : 'font-bold text-neutral-900'
                                   }
                                 >
-                                  {c.son_odemeden_gecen_gun !== null
-                                    ? `${c.son_odemeden_gecen_gun} gün`
-                                    : '-'}
+                                  {c.net_balance > 0 ? `${c.odemesiz_borclu_gun} gün` : '-'}
                                 </span>
                                 {isOverdue40 && (
                                   <AlertTriangle
                                     className="w-3.5 h-3.5 text-yellow-500 fill-yellow-300 shrink-0"
-                                    aria-label="Son ödemeden 40 günden fazla süre geçti"
+                                    aria-label="Borçluyken 35 günlük vade aşıldı"
                                   />
                                 )}
                               </div>
@@ -1187,11 +1182,11 @@ export function App() {
                         <div className="relative z-10 pt-2.5 border-t border-neutral-200/70 flex items-center justify-between gap-2 text-xs tabular-nums">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-bold text-neutral-900 inline-flex items-center gap-1">
-                              Eritme: {c.blended_debt_days.toFixed(1)}g
-                              {c.oldest_open_age_days > 90 && (
+                              Tahsil: {c.ortalama_tahsil_suresi_gun !== null ? `${c.ortalama_tahsil_suresi_gun.toFixed(0)}g` : '—'}
+                              {c.gecikme_durumu === 'KARA_LISTE' && (
                                 <AlertTriangle
                                   className="w-3.5 h-3.5 text-[#e60000]"
-                                  aria-label="90 günden eski açık borç"
+                                  aria-label="45+ gün ödemesiz — Kara Liste"
                                 />
                               )}
                             </span>

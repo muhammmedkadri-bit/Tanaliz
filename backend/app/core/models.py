@@ -157,6 +157,25 @@ class StatementStatistics(BaseModel):
     odeme_gun_sayisi: int = 0
 
 
+class BalanceMetrics(BaseModel):
+    """All-time, balance-based (non-FIFO) collection metrics used by scoring v3."""
+
+    toplam_borc: Decimal  # All debits incl. positive opening balance
+    gercek_tahsilat: Decimal  # Collections + purchase invoices offset (excl. discount/return/warranty)
+    diger_alacak: Decimal  # Discounts, returns, warranty slips and other credits
+    tahsilat_orani: Decimal  # gercek_tahsilat / toplam_borc * 100
+    net_bakiye: Decimal
+    ortalama_bakiye: Decimal  # Time-weighted average positive balance, all-time
+    gunluk_ortalama_satis: Decimal  # toplam_borc / days of relationship
+    ortalama_tahsil_suresi_gun: Optional[Decimal] = None  # ortalama_bakiye / gunluk_ortalama_satis (DSO)
+    borc_yuku_ay: Optional[Decimal] = None  # net_bakiye / monthly average sales
+    son_gercek_odeme_tarihi: Optional[date] = None
+    borclanma_baslangici: Optional[date] = None  # Day the balance last turned from <=0 to >0
+    odemesiz_borclu_gun: int = 0  # Days in debt without a real payment (0 when balance <= 0)
+    odeme_gucu_orani: Optional[Decimal] = None  # Avg share of balance each real payment closes (%)
+    gecikme_durumu: str = "NORMAL"  # NORMAL, RISKLI (>35 gün), KARA_LISTE (>=45 gün)
+
+
 class ScoreComponent(BaseModel):
     """Transparent single criterion contribution to the 10-point score."""
 
@@ -179,3 +198,4 @@ class ScoreResult(BaseModel):
     credit_limit_status: str  # TANIMSIZ, NORMAL, UYARI, ASILDI
     components: list[ScoreComponent]
     warnings: list[str] = Field(default_factory=list)
+    bakiye_metrikleri: Optional[BalanceMetrics] = None

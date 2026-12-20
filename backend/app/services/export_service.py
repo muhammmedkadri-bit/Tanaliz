@@ -52,6 +52,7 @@ def build_customer_excel_bytes(
         cell.fill = header_fill
         cell.font = header_font
 
+    m = score.bakiye_metrikleri
     rows_summary = [
         ("Toplam Satış Faturası", float(stats.satis_faturasi_tutari)),
         ("Ödeme / Program Aktarımı (Borç)", float(stats.odeme_aktarim_tutari)),
@@ -59,11 +60,13 @@ def build_customer_excel_bytes(
         ("Alış / İade Fiş-Fatura (Alacak)", float(stats.alis_iade_fis_tutari)),
         ("İskonto", float(stats.iskonto_tutari)),
         ("Net Güncel Bakiye", float(fifo.net_balance)),
-        ("Brüt Borç Kapatma Oranı (%)", float(stats.brut_borc_kapatma_orani)),
-        ("Net Tahsilat Oranı (%)", float(stats.net_tahsilat_orani)),
-        ("Kapanan Borç Ort. Eritme Süresi (gün)", float(fifo.weighted_avg_closure_days) if fifo.weighted_avg_closure_days is not None else 0),
-        ("Açık Borç Ort. Yaşı (gün)", float(fifo.weighted_avg_open_age_days)),
-        ("Efektif Borç Eritme Süresi (gün)", float(fifo.blended_debt_days)),
+        ("Gerçek Tahsilat (Tahsilat + Alış Faturası)", float(m.gercek_tahsilat) if m else 0),
+        ("Tahsilat Oranı (%)", float(m.tahsilat_orani) if m else 0),
+        ("Ortalama Bakiye (tüm zamanlar)", float(m.ortalama_bakiye) if m else 0),
+        ("Ortalama Tahsil Süresi (gün)", float(m.ortalama_tahsil_suresi_gun) if m and m.ortalama_tahsil_suresi_gun is not None else "-"),
+        ("Borç Yükü (aylık satış katı)", float(m.borc_yuku_ay) if m and m.borc_yuku_ay is not None else "-"),
+        ("Ödemesiz Borçlu Gün", m.odemesiz_borclu_gun if m else 0),
+        ("Gecikme Durumu", m.gecikme_durumu if m else "-"),
     ]
     for label, val in rows_summary:
         ws1.append([label, val])
@@ -182,11 +185,13 @@ def build_customer_report_pdf_bytes(
         if stats.ortalama_odeme_sikligi_gun is not None
         else ("Tek ödeme" if stats.odeme_gun_sayisi == 1 else "Ödeme kaydı yok")
     )
-    last_payment_str = (
-        f"{_fmt_tr_date(stats.son_odeme_tarihi)} ({stats.son_odemeden_gecen_gun} gün önce)"
-        if stats.son_odeme_tarihi is not None and stats.son_odemeden_gecen_gun is not None
-        else "Ödeme kaydı yok"
-    )
+    bm = score.bakiye_metrikleri
+    if bm is not None and bm.son_gercek_odeme_tarihi is not None:
+        last_payment_str = f"{_fmt_tr_date(bm.son_gercek_odeme_tarihi)}"
+        if bm.odemesiz_borclu_gun > 0:
+            last_payment_str += f" (borçluyken {bm.odemesiz_borclu_gun} gündür ödemesiz)"
+    else:
+        last_payment_str = "Ödeme kaydı yok"
 
     aging_rows_html = ""
     if fifo.open_debt_amount > Decimal("0.00"):
