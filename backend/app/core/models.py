@@ -149,8 +149,11 @@ class StatementStatistics(BaseModel):
     son_tahsilattan_gecen_gun: Optional[int] = None
     son_odemeden_gecen_gun: Optional[int] = None
     ortalama_borc_bakiyesi: Decimal = Decimal("0.00")
+    birakilan_borc_medyani: Decimal = Decimal("0.00")
+    birakilan_borc_ortalamasi: Decimal = Decimal("0.00")
     tepe_borc_bakiyesi: Decimal = Decimal("0.00")
     ortalama_odeme_sikligi_gun: Optional[Decimal] = None
+    ortalama_odeme_bakiye_orani: Optional[Decimal] = None
     odeme_gun_sayisi: int = 0
 
 

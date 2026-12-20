@@ -35,8 +35,11 @@ export interface CustomerSummary {
   son_tahsilattan_gecen_gun: number | null
   son_odemeden_gecen_gun: number | null
   ortalama_borc_bakiyesi?: number
+  birakilan_borc_medyani?: number
+  birakilan_borc_ortalamasi?: number
   tepe_borc_bakiyesi?: number
   ortalama_odeme_sikligi_gun?: number | null
+  ortalama_odeme_bakiye_orani?: number | null
   odeme_gun_sayisi?: number
   score_out_of_10: number
   risk_grade: 'A' | 'B' | 'C' | 'D' | 'E'
@@ -146,8 +149,11 @@ export interface CustomerDetail {
     son_tahsilattan_gecen_gun: number | null
     son_odemeden_gecen_gun: number | null
     ortalama_borc_bakiyesi: string
+    birakilan_borc_medyani: string
+    birakilan_borc_ortalamasi: string
     tepe_borc_bakiyesi: string
     ortalama_odeme_sikligi_gun: string | null
+    ortalama_odeme_bakiye_orani: string | null
     odeme_gun_sayisi: number
   }
   fifo: {

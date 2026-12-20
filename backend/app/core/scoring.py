@@ -113,15 +113,16 @@ def compute_customer_score(
         f"({fifo.total_credit:,.2f} / {fifo.total_debit:,.2f} {statement.currency})."
     )
 
-    # 3. Ödeme Düzenliliği & Güncel Canlılık (15 pts)
+    # 3. Ödeme Düzenliliği, Güncellik & Ödeme Gücü (15 pts = 5 + 5 + 5)
     credit_events = stats.tahsilat_adedi + stats.iskonto_adedi + stats.alis_iade_fis_adedi
     if fifo.open_debt_amount == ZERO and credit_events > 0:
-        freq_pts = Decimal("7.50")
-        recency_pts = Decimal("7.50")
+        freq_pts = Decimal("5.00")
+        recency_pts = Decimal("5.00")
+        power_pts = Decimal("5.00")
         reg_expl = "Açık borç yok; tüm dönem borçları kapatılmış."
     else:
         freq_ratio = min(1.0, credit_events / max(1, debit_events))
-        freq_pts = Decimal(str(7.5 * freq_ratio))
+        freq_pts = Decimal(str(5.0 * freq_ratio))
         if stats.son_tahsilattan_gecen_gun is None:
             recency_factor = 0.0
             recency_note = "hiç tahsilat kaydı yok"
@@ -137,11 +138,30 @@ def compute_customer_score(
                 ],
             )
             recency_note = f"son tahsilattan {stats.son_tahsilattan_gecen_gun} gün geçmiş"
-        recency_pts = Decimal(str(7.5 * recency_factor))
+        recency_pts = Decimal(str(5.0 * recency_factor))
+
+        if stats.ortalama_odeme_bakiye_orani is not None:
+            cov_float = float(stats.ortalama_odeme_bakiye_orani)
+            power_factor = _piecewise_linear(
+                cov_float,
+                [
+                    (5.0, 0.00),
+                    (15.0, 0.20),
+                    (30.0, 0.60),
+                    (50.0, 1.00),
+                ],
+            )
+            power_note = f"ödeme gücü ort. %{stats.ortalama_odeme_bakiye_orani}"
+        else:
+            power_factor = 0.0
+            power_note = "ödeme gücü hesaplanamadı"
+        # Scale payment power by recency so 180+ day dormant debtors don't get full marks from old payments
+        power_pts = Decimal(str(5.0 * power_factor * (0.35 + 0.65 * recency_factor)))
         reg_expl = (
-            f"{credit_events} alacak / {debit_events} borç hareketi; {recency_note}."
+            f"{credit_events} alacak / {debit_events} borç hareketi; "
+            f"{recency_note}; {power_note}."
         )
-    regularity_pts = _q2(freq_pts + recency_pts)
+    regularity_pts = _q2(freq_pts + recency_pts + power_pts)
 
     # 4. İşlem Hacmi & İlişki Derinliği (5 pts — intentionally low weight)
     count_pts = min(2.5, (tx_count / 10.0) * 2.5)
@@ -255,6 +275,20 @@ def compute_customer_score(
                 earned_points=ZERO,
                 explanation="Limit tanımlanmadı (skordan düşülmedi, diğer kriterler normalize edildi).",
             ),
+        )
+
+    if (
+        fifo.net_balance > ZERO
+        and stats.ortalama_odeme_bakiye_orani is not None
+        and stats.ortalama_odeme_bakiye_orani < Decimal("30.00")
+    ):
+        cov_pct = float(stats.ortalama_odeme_bakiye_orani)
+        # Proportional penalty: 0 pts at 30%, up to 10 raw pts (1.00/10) at 0%
+        sinsi_penalty = _q2(Decimal(str(((30.0 - cov_pct) / 30.0) * 10.0)))
+        raw_100 = max(ZERO, _q2(raw_100 - sinsi_penalty))
+        warnings.append(
+            f"Sinsi borçlanma eğilimi: Ödemeler ortalama %{stats.ortalama_odeme_bakiye_orani} "
+            f"bakiye kapatıyor (eşik: %30; -{sinsi_penalty / Decimal('10'):.2f} puan)."
         )
 
     score_10 = _q2(raw_100 / Decimal("10.0"))

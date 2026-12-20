@@ -87,10 +87,17 @@ def _format_summary_dict(
         "son_tahsilattan_gecen_gun": stats.son_tahsilattan_gecen_gun,
         "son_odemeden_gecen_gun": stats.son_odemeden_gecen_gun,
         "ortalama_borc_bakiyesi": float(stats.ortalama_borc_bakiyesi),
+        "birakilan_borc_medyani": float(stats.birakilan_borc_medyani),
+        "birakilan_borc_ortalamasi": float(stats.birakilan_borc_ortalamasi),
         "tepe_borc_bakiyesi": float(stats.tepe_borc_bakiyesi),
         "ortalama_odeme_sikligi_gun": (
             float(stats.ortalama_odeme_sikligi_gun)
             if stats.ortalama_odeme_sikligi_gun is not None
+            else None
+        ),
+        "ortalama_odeme_bakiye_orani": (
+            float(stats.ortalama_odeme_bakiye_orani)
+            if stats.ortalama_odeme_bakiye_orani is not None
             else None
         ),
         "odeme_gun_sayisi": stats.odeme_gun_sayisi,

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from collections import deque
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
+from statistics import median
 from typing import Optional
 
 from .models import (
@@ -411,6 +412,46 @@ def compute_statement_statistics(
     else:
         ortalama_odeme_sikligi = None
 
+    # Post-payment remaining balance (where customer leaves debt) & payment coverage ratio
+    txs_by_date: dict[date, list[ParsedTransaction]] = defaultdict(list)
+    for tx in ordered_txs:
+        txs_by_date[tx.tx_date].append(tx)
+
+    post_payment_balances: list[Decimal] = []
+    payment_coverage_ratios: list[Decimal] = []
+    sim_bal = opening_balance
+    for d in sorted(txs_by_date.keys()):
+        day_txs = txs_by_date[d]
+        day_debit = sum((t.debit for t in day_txs), ZERO)
+        day_credit = sum((t.credit for t in day_txs), ZERO)
+        day_real_credit = sum(
+            (t.credit for t in day_txs if t.category != TransactionCategory.ISKONTO),
+            ZERO,
+        )
+        pre_pay_bal = sim_bal + day_debit
+        post_day_bal = pre_pay_bal - day_credit
+        if day_real_credit > ZERO:
+            post_payment_balances.append(max(ZERO, post_day_bal))
+            if pre_pay_bal > ZERO:
+                cov_ratio = min(Decimal("1.0"), day_real_credit / pre_pay_bal) * Decimal("100")
+                payment_coverage_ratios.append(cov_ratio)
+        sim_bal = post_day_bal
+
+    if post_payment_balances:
+        birakilan_borc_medyani = _q2(Decimal(str(median([float(x) for x in post_payment_balances]))))
+        birakilan_borc_ortalamasi = _q2(
+            sum(post_payment_balances, ZERO) / Decimal(len(post_payment_balances))
+        )
+    else:
+        birakilan_borc_medyani = ortalama_borc
+        birakilan_borc_ortalamasi = ortalama_borc
+
+    ortalama_odeme_bakiye_orani: Optional[Decimal] = (
+        _q2(sum(payment_coverage_ratios, ZERO) / Decimal(len(payment_coverage_ratios)))
+        if payment_coverage_ratios
+        else None
+    )
+
     return StatementStatistics(
         satis_faturasi_tutari=satis_tutari,
         satis_faturasi_adedi=satis_adedi,
@@ -435,7 +476,10 @@ def compute_statement_statistics(
         son_tahsilattan_gecen_gun=son_tahsilat_gun,
         son_odemeden_gecen_gun=son_odeme_gun,
         ortalama_borc_bakiyesi=ortalama_borc,
+        birakilan_borc_medyani=birakilan_borc_medyani,
+        birakilan_borc_ortalamasi=birakilan_borc_ortalamasi,
         tepe_borc_bakiyesi=tepe_borc,
         ortalama_odeme_sikligi_gun=ortalama_odeme_sikligi,
+        ortalama_odeme_bakiye_orani=ortalama_odeme_bakiye_orani,
         odeme_gun_sayisi=odeme_gun_sayisi,
     )

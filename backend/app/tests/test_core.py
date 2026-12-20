@@ -362,3 +362,99 @@ def test_time_weighted_avg_debt_and_payment_frequency():
     assert stats.tepe_borc_bakiyesi == Decimal("50000.00")
     # Jan 1..Jan 15 (15 days * 50000 = 750000) + Jan 16..Jan 30 (15 days * 20000 = 300000) + Jan 31 (1 day * 0) = 1050000 / 31
     assert stats.ortalama_borc_bakiyesi == Decimal("33870.97")
+    assert stats.birakilan_borc_medyani == Decimal("10000.00")
+    # Day 1 payment: 30000/50000 = 60%, Day 2 payment: 20000/20000 = 100% -> avg 80%
+    assert stats.ortalama_odeme_bakiye_orani == Decimal("80.00")
+
+
+def test_sneaky_debt_and_post_payment_median():
+    # Customer repeatedly buys 25k and pays only 5k, leaving ~20k..25k debt
+    txs = [
+        ParsedTransaction(
+            line_index=1,
+            page_number=1,
+            tx_date=date(2026, 1, 1),
+            title="Satış Faturası",
+            raw_description="Satış Faturası",
+            category=TransactionCategory.SATIS_FATURASI,
+            debit=Decimal("25000.00"),
+            credit=Decimal("0.00"),
+            running_balance=Decimal("25000.00"),
+        ),
+        ParsedTransaction(
+            line_index=2,
+            page_number=1,
+            tx_date=date(2026, 1, 5),
+            title="Müşteriden Tahsilat",
+            raw_description="Müşteriden Tahsilat",
+            category=TransactionCategory.TAHSILAT,
+            debit=Decimal("0.00"),
+            credit=Decimal("5000.00"),
+            running_balance=Decimal("20000.00"),
+        ),
+        ParsedTransaction(
+            line_index=3,
+            page_number=1,
+            tx_date=date(2026, 2, 1),
+            title="Satış Faturası",
+            raw_description="Satış Faturası",
+            category=TransactionCategory.SATIS_FATURASI,
+            debit=Decimal("10000.00"),
+            credit=Decimal("0.00"),
+            running_balance=Decimal("30000.00"),
+        ),
+        ParsedTransaction(
+            line_index=4,
+            page_number=1,
+            tx_date=date(2026, 2, 5),
+            title="Müşteriden Tahsilat",
+            raw_description="Müşteriden Tahsilat",
+            category=TransactionCategory.TAHSILAT,
+            debit=Decimal("0.00"),
+            credit=Decimal("5000.00"),
+            running_balance=Decimal("25000.00"),
+        ),
+        ParsedTransaction(
+            line_index=5,
+            page_number=1,
+            tx_date=date(2026, 3, 1),
+            title="Satış Faturası",
+            raw_description="Satış Faturası",
+            category=TransactionCategory.SATIS_FATURASI,
+            debit=Decimal("5000.00"),
+            credit=Decimal("0.00"),
+            running_balance=Decimal("30000.00"),
+        ),
+        ParsedTransaction(
+            line_index=6,
+            page_number=1,
+            tx_date=date(2026, 3, 5),
+            title="Müşteriden Tahsilat",
+            raw_description="Müşteriden Tahsilat",
+            category=TransactionCategory.TAHSILAT,
+            debit=Decimal("0.00"),
+            credit=Decimal("5000.00"),
+            running_balance=Decimal("25000.00"),
+        ),
+    ]
+    st = ParsedStatement(
+        customer_name="Sinsi Borçlanan",
+        page_count=1,
+        source_hash="sneaky",
+        transactions=txs,
+        reconciliation=ReconciliationReport(
+            passed=True,
+            computed_total_debit=Decimal("40000.00"),
+            computed_total_credit=Decimal("15000.00"),
+            computed_closing_balance=Decimal("25000.00"),
+        ),
+    )
+    as_of = date(2026, 3, 10)
+    fifo = compute_fifo_analysis(txs, as_of_date=as_of)
+    stats = compute_statement_statistics(st, as_of_date=as_of)
+    assert stats.birakilan_borc_medyani == Decimal("25000.00")
+    assert stats.ortalama_odeme_bakiye_orani is not None
+    assert stats.ortalama_odeme_bakiye_orani < Decimal("30.00")
+
+    score = compute_customer_score(st, fifo, stats)
+    assert any("Sinsi borçlanma eğilimi" in w for w in score.warnings)

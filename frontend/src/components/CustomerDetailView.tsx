@@ -442,7 +442,7 @@ export function CustomerDetailView({
             </span>
           </div>
 
-          {/* 2. Ortalama Ödeme Günü */}
+          {/* 2. Ortalama Ödeme Günü & Ödeme Gücü */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
               Ortalama Ödeme Günü
@@ -458,6 +458,21 @@ export function CustomerDetailView({
               {statistics.odeme_gun_sayisi > 0
                 ? `${statistics.odeme_gun_sayisi} farklı ödeme günü`
                 : 'Henüz bakiye azaltan işlem yok'}
+              {statistics.ortalama_odeme_bakiye_orani !== null && (
+                <>
+                  {' • '}
+                  <span
+                    className={
+                      fifo.net_balance > 0 &&
+                      Number(statistics.ortalama_odeme_bakiye_orani) < 30
+                        ? 'font-bold text-[#e60000]'
+                        : 'font-semibold text-neutral-800'
+                    }
+                  >
+                    Güç: %{Number(statistics.ortalama_odeme_bakiye_orani).toFixed(1)}
+                  </span>
+                </>
+              )}
             </p>
           </div>
 
@@ -474,16 +489,17 @@ export function CustomerDetailView({
             </p>
           </div>
 
-          {/* 4. Borç Ortalaması (Tüm Zamanlar) */}
+          {/* 4. Bırakılan Borç Ortalaması (Ödeme Sonrası Medyan) */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center tabular-nums">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-              Borç Ortalaması (Tüm Zamanlar)
+              Bırakılan Borç Ortalaması
             </span>
             <p className="mt-1 text-xl font-extrabold text-neutral-900">
-              {formatMoney(statistics.ortalama_borc_bakiyesi, cur)}
+              {formatMoney(statistics.birakilan_borc_medyani, cur)}
             </p>
             <p className="text-[11px] text-neutral-600 mt-0.5">
-              Tepe borç: <strong>{formatMoney(statistics.tepe_borc_bakiyesi, cur)}</strong>
+              Ort: <strong>{formatMoney(statistics.birakilan_borc_ortalamasi, cur)}</strong> • Tepe:{' '}
+              <strong>{formatMoney(statistics.tepe_borc_bakiyesi, cur)}</strong>
             </p>
           </div>
         </div>
