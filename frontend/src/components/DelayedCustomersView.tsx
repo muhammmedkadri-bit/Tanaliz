@@ -11,6 +11,7 @@ import {
   formatDateTr,
   formatMoney,
   gradeBadgeClass,
+  isSneakyDebtCustomer,
 } from '../utils/format'
 import { BLACKLIST_CRITICAL_OVERDUE_DAYS } from './BlacklistView'
 
@@ -18,7 +19,11 @@ export const DELAYED_MIN_DAYS = 35
 
 export function isDelayedCustomer(c: CustomerSummary): boolean {
   if (c.is_archived) return false
-  return c.net_balance > 0 && c.oldest_open_age_days > DELAYED_MIN_DAYS
+  return (
+    c.net_balance > 0 &&
+    c.son_odemeden_gecen_gun !== null &&
+    c.son_odemeden_gecen_gun > DELAYED_MIN_DAYS
+  )
 }
 
 interface DelayedCustomersViewProps {
@@ -27,7 +32,7 @@ interface DelayedCustomersViewProps {
 }
 
 type DelayTierFilter = 'ALL' | 'WATCH_36_60' | 'CRITICAL_60_PLUS'
-type DelaySort = 'age_desc' | 'balance_desc' | 'score_asc' | 'name_asc'
+type DelaySort = 'overdue_desc' | 'balance_desc' | 'score_asc' | 'name_asc'
 
 export function DelayedCustomersView({
   customers,
@@ -36,16 +41,16 @@ export function DelayedCustomersView({
   const [searchQuery, setSearchQuery] = useState('')
   const [tierFilter, setTierFilter] = useState<DelayTierFilter>('ALL')
   const [cityFilter, setCityFilter] = useState('ALL')
-  const [sortBy, setSortBy] = useState<DelaySort>('age_desc')
+  const [sortBy, setSortBy] = useState<DelaySort>('overdue_desc')
 
   const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 
   const delayedAll = customers.filter(isDelayedCustomer)
   const watchCount = delayedAll.filter(
-    (c) => c.oldest_open_age_days <= BLACKLIST_CRITICAL_OVERDUE_DAYS
+    (c) => (c.son_odemeden_gecen_gun ?? 0) <= BLACKLIST_CRITICAL_OVERDUE_DAYS
   ).length
   const criticalCount = delayedAll.filter(
-    (c) => c.oldest_open_age_days > BLACKLIST_CRITICAL_OVERDUE_DAYS
+    (c) => (c.son_odemeden_gecen_gun ?? 0) > BLACKLIST_CRITICAL_OVERDUE_DAYS
   ).length
 
   const totalDelayedBalance = delayedAll.reduce(
@@ -59,15 +64,13 @@ export function DelayedCustomersView({
 
   const filtered = delayedAll
     .filter((c) => {
-      if (
-        tierFilter === 'WATCH_36_60' &&
-        c.oldest_open_age_days > BLACKLIST_CRITICAL_OVERDUE_DAYS
-      ) {
+      const days = c.son_odemeden_gecen_gun ?? 0
+      if (tierFilter === 'WATCH_36_60' && days > BLACKLIST_CRITICAL_OVERDUE_DAYS) {
         return false
       }
       if (
         tierFilter === 'CRITICAL_60_PLUS' &&
-        c.oldest_open_age_days <= BLACKLIST_CRITICAL_OVERDUE_DAYS
+        days <= BLACKLIST_CRITICAL_OVERDUE_DAYS
       ) {
         return false
       }
@@ -88,8 +91,8 @@ export function DelayedCustomersView({
     })
     .sort((a, b) => {
       switch (sortBy) {
-        case 'age_desc':
-          return b.oldest_open_age_days - a.oldest_open_age_days
+        case 'overdue_desc':
+          return (b.son_odemeden_gecen_gun ?? -1) - (a.son_odemeden_gecen_gun ?? -1)
         case 'balance_desc':
           return b.net_balance - a.net_balance
         case 'score_asc':
@@ -111,8 +114,8 @@ export function DelayedCustomersView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Açık borç bakiyesi bulunan ve en eski açık faturası{' '}
-            <strong>{DELAYED_MIN_DAYS} günü aşan</strong> tüm aktif müşteriler listelenir.
+            Açık borç bakiyesi bulunan ve son ödeme gününün üzerinden{' '}
+            <strong>{DELAYED_MIN_DAYS} günü aşan</strong> aktif müşteriler listelenir.
           </p>
         </div>
 
@@ -191,7 +194,7 @@ export function DelayedCustomersView({
             onChange={(e) => setSortBy(e.target.value as DelaySort)}
             className="h-9 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
           >
-            <option value="age_desc">Açık Borç Yaşı: En Eski</option>
+            <option value="overdue_desc">Son Ödemeden Geçen: En Uzun</option>
             <option value="balance_desc">Açık Bakiye: En Yüksek</option>
             <option value="score_asc">Puan: En Düşük → Yüksek</option>
             <option value="name_asc">İsim: A → Z</option>
@@ -205,7 +208,7 @@ export function DelayedCustomersView({
           <Clock className="w-8 h-8 text-emerald-600 mx-auto" />
           <h2 className="text-sm font-bold text-neutral-900">Geciken müşteri bulunmuyor</h2>
           <p className="text-xs text-neutral-500">
-            Şu anda açık borç yaşı {DELAYED_MIN_DAYS} günü aşan aktif cari yok.
+            Şu anda son ödeme gününden {DELAYED_MIN_DAYS} gün geçen açık borçlu aktif cari yok.
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -228,7 +231,9 @@ export function DelayedCustomersView({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((c) => {
-            const isCritical = c.oldest_open_age_days > BLACKLIST_CRITICAL_OVERDUE_DAYS
+            const days = c.son_odemeden_gecen_gun ?? 0
+            const isCritical = days > BLACKLIST_CRITICAL_OVERDUE_DAYS
+            const isSneaky = isSneakyDebtCustomer(c)
             return (
               <article
                 key={c.id}
@@ -257,13 +262,20 @@ export function DelayedCustomersView({
                     <h2 className="text-sm font-extrabold text-[#e60000] group-hover:underline line-clamp-2 leading-snug">
                       {c.name}
                     </h2>
-                    <span
-                      className={`shrink-0 inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-extrabold tabular-nums ${gradeBadgeClass(
-                        c.risk_grade
-                      )}`}
-                    >
-                      {c.score_out_of_10.toFixed(2)} • {c.risk_grade}
-                    </span>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-extrabold tabular-nums ${gradeBadgeClass(
+                          c.risk_grade
+                        )}`}
+                      >
+                        {c.score_out_of_10.toFixed(2)} • {c.risk_grade}
+                      </span>
+                      {isSneaky && (
+                        <span className="inline-flex items-center rounded-md bg-rose-950 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                          Erimeyen Borçlanma
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -275,7 +287,7 @@ export function DelayedCustomersView({
                       }`}
                     >
                       <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                      Açık Borç Yaşı: {c.oldest_open_age_days} gün
+                      Son Ödemeden: {days} gün
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
                       <MapPin className="w-2.5 h-2.5 text-[#e60000]" />
@@ -321,12 +333,16 @@ export function DelayedCustomersView({
                     </div>
                     <div>
                       <span className="text-[10px] font-bold uppercase text-neutral-900 block">
-                        Ödemeden Geçen
+                        Geçen Gün
                       </span>
-                      <span className="font-bold text-neutral-900 mt-0.5 block">
-                        {c.son_odemeden_gecen_gun !== null
-                          ? `${c.son_odemeden_gecen_gun} gün`
-                          : '-'}
+                      <span
+                        className={`mt-0.5 block ${
+                          days > 40
+                            ? 'font-extrabold text-[#e60000] animate-overdue-blink'
+                            : 'font-bold text-neutral-900'
+                        }`}
+                      >
+                        {days} gün
                       </span>
                     </div>
                   </div>

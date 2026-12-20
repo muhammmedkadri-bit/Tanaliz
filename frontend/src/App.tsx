@@ -35,6 +35,7 @@ import {
   formatDateTr,
   formatMoney,
   gradeBadgeClass,
+  isSneakyDebtCustomer,
   limitStatusBadge,
   roleLabel,
   scoreCardTheme,
@@ -1089,18 +1090,25 @@ export function App() {
                               </button>
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-neutral-800 shadow-2xs">
-                                <MapPin className="w-3 h-3 text-[#e60000]" aria-hidden="true" />
-                                {c.city || 'Belirsiz'}
-                              </span>
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-extrabold tabular-nums ${gradeBadgeClass(
-                                  c.risk_grade
-                                )}`}
-                              >
-                                {c.score_out_of_10.toFixed(2)} • {c.risk_grade}
-                              </span>
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-neutral-800 shadow-2xs">
+                                  <MapPin className="w-3 h-3 text-[#e60000]" aria-hidden="true" />
+                                  {c.city || 'Belirsiz'}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-extrabold tabular-nums ${gradeBadgeClass(
+                                    c.risk_grade
+                                  )}`}
+                                >
+                                  {c.score_out_of_10.toFixed(2)} • {c.risk_grade}
+                                </span>
+                              </div>
+                              {isSneakyDebtCustomer(c) && (
+                                <span className="inline-flex items-center rounded-md bg-rose-950 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                                  Erimeyen Borçlanma
+                                </span>
+                              )}
                             </div>
                           </div>
 

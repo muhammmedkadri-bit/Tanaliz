@@ -182,3 +182,15 @@ export function roleLabel(role: string): string {
       return 'İzleyici'
   }
 }
+
+export function isSneakyDebtCustomer(c: {
+  net_balance: number
+  ortalama_odeme_bakiye_orani?: number | null
+}): boolean {
+  return (
+    c.net_balance > 0 &&
+    c.ortalama_odeme_bakiye_orani !== null &&
+    c.ortalama_odeme_bakiye_orani !== undefined &&
+    c.ortalama_odeme_bakiye_orani < 30
+  )
+}

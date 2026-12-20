@@ -30,6 +30,7 @@ import {
   formatPct,
   gradeDetailTheme,
   gradeTextColor,
+  isSneakyDebtCustomer,
 } from '../utils/format'
 
 interface CustomerDetailViewProps {
@@ -432,6 +433,17 @@ export function CustomerDetailView({
                 </span>
                 <span className="text-sm font-bold text-neutral-400">/ 10</span>
               </div>
+              {isSneakyDebtCustomer({
+                net_balance: fifo.net_balance,
+                ortalama_odeme_bakiye_orani:
+                  statistics.ortalama_odeme_bakiye_orani !== null
+                    ? Number(statistics.ortalama_odeme_bakiye_orani)
+                    : null,
+              }) && (
+                <span className="mt-1.5 inline-flex items-center rounded-md bg-rose-950 px-2 py-0.5 text-[10px] font-bold text-white">
+                  Erimeyen Borçlanma
+                </span>
+              )}
             </div>
             <span
               className={`text-4xl font-black tracking-tight select-none ${gradeTextColor(
