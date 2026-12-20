@@ -7,9 +7,28 @@ Paraşüt'ten dışa aktarılan **İşlem Dökümü (PDF)** ekstrelerini koordin
 - **Mutabakat Kilidi:** Her satırda `Önceki Bakiye + Borç - Alacak = Yeni Bakiye` ve alt toplam kontrolü yapılır. `0,01` birim sapma varsa sistem hatalı veriyi kaydetmez.
 - **Paraşüt Hareket Sınıflandırması:** Satış Faturaları, Ödeme/Program Aktarımları, Müşteriden Tahsilatlar (hizmet/masraf mahsupları dahil), İskontolar ve `Fiş / Fatura` (alış/iade/garanti mahsubu) ayrı kırılımlarla raporlanır.
 - **FIFO + Yaşlandırma (Aging) + Eksi Bakiye Desteği:** Eksiye düşen bakiyeler (müşteri avansı) sonraki faturaları `0 gün` gecikmeyle kapatır. Hem kapanan borçların ağırlıklı eritme süresi hem de açık borçların yaşı (`0-15`, `16-30`, `31-60`, `61-90`, `90+` gün) hesaplanır.
-- **10 Üzerinden Şeffaf Puanlama & Kredi Risk Limiti:** Borç eritme hızı (%35), tahsilat/borç oranı (%30), ödeme düzenliliği (%15), kredi risk limiti uyumu (%15) ve işlem hacmi (%5) ağırlıklarıyla puanlanır.
+- **10 Üzerinden Şeffaf Puanlama (v2):** Aşağıdaki "Puanlama Sistemi" bölümüne bakın. Kredi risk limiti puanı etkilemez, ayrıca izlenir.
 - **Çok Kullanıcılı Şirket Yapısı:** `admin`, `analyst` ve `viewer` rolleriyle tüm ekip aynı güncel cari havuzunu paylaşır. Aynı müşteriye yeni PDF yüklendiğinde mükerrer satırlar atlanır ve puan geçmişi kaydedilir.
 - **Excel (.xlsx) Dışa Aktarım:** Her müşteri için 3 sayfalı özet, açık borçlar ve hareket dökümü indirilebilir.
+
+## Puanlama Sistemi (v2)
+
+Puanlamanın ana kavramı **vadeden sonraki gecikme günüdür**. Paraşüt PDF'lerindeki vade alanı genelde fatura günüyle aynı olduğundan varsayılan vade **30 gün** kabul edilir (`backend/app/core/scoring.py` → `VARSAYILAN_VADE_GUN`). Her bileşen ayrı bir soruyu cevaplar; aynı kusur birden fazla kez cezalandırılmaz.
+
+| Bileşen | Puan | Ölçtüğü şey |
+|---|---|---|
+| Ödeme Dakikliği | 35 | Kapanan + açık borçlarda tutar ağırlıklı ortalama gecikme. Eski olaylar 180 günlük yarı-ömürle hafifler; kendini düzelten müşteri ödüllendirilir. |
+| Vadesi Geçmiş Açık Borç | 25 | Şu an vadesi geçmiş borcun büyüklüğü (açık borç veya aylık ciroya oranla) ve gecikme şiddeti. Vadesi gelmemiş borç cezalandırılmaz. |
+| Borç Yükü | 20 | Açık bakiye ÷ son 12 ayın ortalama aylık cirosu (≤1 ay tam puan, 6+ ay sıfır). |
+| Ödeme Davranışı | 20 | Vadesi geçmiş borç varken son tahsilattan geçen süre (10) + ödemelerin bakiyeyi kapatma gücü (10). |
+
+**Veri güveni:** 8 borç hareketinden az veride, *yüksek* ham puan nötr 5,00'a doğru çekilir (az veriyle A alınamaz). Kötü puan yukarı çekilmez; az hareket kötü davranışı gizleyemez.
+
+**Tavan kuralları** (uyarılarda gerekçesiyle gösterilir):
+- Açık borcun %30'undan fazlası vadeden 90+ gün sonra hâlâ ödenmemişse en fazla **4,99 (D)**.
+- Vadesi geçmiş borç varken 120+ gündür tahsilat yoksa en fazla **2,99 (E)**.
+
+**Notlar:** A ≥ 8,50 · B ≥ 7,00 · C ≥ 5,00 · D ≥ 3,00 · E < 3,00. Tüm eğriler parçalı doğrusaldır; eşik sınırlarında keskin sıçrama yoktur.
 
 ## Hızlı Başlangıç (Lokal)
 
