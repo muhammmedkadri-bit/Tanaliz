@@ -25,7 +25,10 @@ from app.services.analysis_service import (
     normalize_name,
     save_score_snapshot,
 )
-from app.services.export_service import build_customer_excel_bytes
+from app.services.export_service import (
+    build_customer_excel_bytes,
+    build_customer_report_pdf_bytes,
+)
 
 router = APIRouter(prefix="/api", tags=["customers"])
 
@@ -483,5 +486,25 @@ def export_customer_excel(
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{safe_name}"},
+    )
+
+
+@router.get("/customers/{customer_id}/report.pdf")
+def export_customer_pdf_report(
+    customer_id: int,
+    _: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    customer = db.get(Customer, customer_id)
+    if customer is None:
+        raise HTTPException(status_code=404, detail="Müşteri bulunamadı.")
+
+    statement, fifo, stats, score = build_customer_analytics(db, customer)
+    pdf_bytes = build_customer_report_pdf_bytes(customer, statement, fifo, stats, score)
+    safe_name = quote(f"{customer.name}-durum-raporu.pdf")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{safe_name}"},
     )

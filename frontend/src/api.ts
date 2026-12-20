@@ -148,4 +148,20 @@ export const api = {
     a.remove()
     URL.revokeObjectURL(url)
   },
+  downloadCustomerPdfReport: async (id: number, customerName: string) => {
+    const token = getStoredToken()
+    const res = await fetch(`/api/customers/${id}/report.pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!res.ok) throw new Error('PDF durum raporu indirilemedi.')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${customerName}-durum-raporu.pdf`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  },
 }

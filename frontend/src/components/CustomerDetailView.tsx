@@ -317,8 +317,62 @@ export function CustomerDetailView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-            {/* Compact Single-Line Güncel Net Bakiye placed beside Excel button at exact same height */}
+          <div className="flex flex-col items-end gap-2 shrink-0">
+            {/* Top-right action buttons: Excel, PDF İndir, Ekstre Yükle, Arşivle, Sil */}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
+                className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 shadow-xs cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => void api.downloadCustomerPdfReport(customer.id, customer.name)}
+                className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-[#e60000]/30 bg-[#fff5f5] hover:bg-red-100/70 px-3 text-xs font-semibold text-[#e60000] shadow-xs cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" /> PDF İndir
+              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
+                  className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3.5 text-xs font-semibold text-white cursor-pointer"
+                >
+                  <FileUp className="w-3.5 h-3.5" /> Ekstre Yükle
+                </button>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => void handleToggleArchive()}
+                  className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 cursor-pointer"
+                >
+                  {customer.is_archived ? (
+                    <>
+                      <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="w-3.5 h-3.5" /> Arşivle
+                    </>
+                  )}
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleDeleteCustomer}
+                  aria-label="Müşteriyi sil"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 text-[#e60000] cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Compact Single-Line Güncel Net Bakiye directly below top-right buttons */}
             <div className="h-9 inline-flex items-center gap-2 rounded-lg bg-neutral-50 border border-neutral-200 px-3 text-xs whitespace-nowrap shadow-2xs tabular-nums">
               <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
                 Güncel Net Bakiye:
@@ -359,50 +413,6 @@ export function CustomerDetailView({
                 {fifo.net_balance < 0 ? ' • Avans' : ''}
               </span>
             </div>
-
-            <button
-              type="button"
-              onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
-              className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 shadow-xs cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" /> Excel
-            </button>
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
-                className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-[#e60000] hover:bg-[#cc0000] px-3.5 text-xs font-semibold text-white cursor-pointer"
-              >
-                <FileUp className="w-3.5 h-3.5" /> Ekstre Yükle
-              </button>
-            )}
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => void handleToggleArchive()}
-                className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 cursor-pointer"
-              >
-                {customer.is_archived ? (
-                  <>
-                    <ArchiveRestore className="w-3.5 h-3.5" /> Arşivden Çıkar
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-3.5 h-3.5" /> Arşivle
-                  </>
-                )}
-              </button>
-            )}
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={handleDeleteCustomer}
-                aria-label="Müşteriyi sil"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 text-[#e60000] cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
           </div>
         </div>
 

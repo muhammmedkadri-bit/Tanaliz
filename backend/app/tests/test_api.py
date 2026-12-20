@@ -181,7 +181,7 @@ def test_full_multi_user_upload_and_scoring_flow(client: TestClient):
     assert len(detail["score_history"]) == 2
     assert len(detail["transactions"]) == 85
 
-    # 6. Excel export works
+    # 6. Excel & PDF report exports work
     r_xlsx = client.get(
         f"/api/customers/{elektra['id']}/export.xlsx", headers=viewer_headers
     )
@@ -191,6 +191,14 @@ def test_full_multi_user_upload_and_scoring_flow(client: TestClient):
         == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
     assert len(r_xlsx.content) > 5000
+
+    r_pdf = client.get(
+        f"/api/customers/{elektra['id']}/report.pdf", headers=viewer_headers
+    )
+    assert r_pdf.status_code == 200
+    assert r_pdf.headers["content-type"] == "application/pdf"
+    assert r_pdf.content.startswith(b"%PDF-")
+    assert len(r_pdf.content) > 3000
 
     # 7. City selection & city averages
     assert elektra["city"] == "Diyarbakır"
