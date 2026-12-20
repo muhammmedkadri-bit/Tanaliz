@@ -90,7 +90,8 @@ def test_parse_and_reconcile_elektra_21():
         st, fifo, stats, credit_limit=Decimal("180000.00")
     )
     assert score_exceeded.credit_limit_status == "ASILDI"
-    assert score_exceeded.score_out_of_10 < score_warning.score_out_of_10
+    # Credit limit is tracked operationally and does not alter the 10-point score
+    assert score_exceeded.score_out_of_10 == score_no_limit.score_out_of_10
 
 
 def test_reconciliation_catches_row_mismatch():

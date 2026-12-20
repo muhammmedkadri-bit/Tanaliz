@@ -13,7 +13,8 @@ import {
   gradeBadgeClass,
 } from '../utils/format'
 import {
-  BLACKLIST_OVERDUE_DAYS,
+  BLACKLIST_CRITICAL_OVERDUE_DAYS,
+  BLACKLIST_MID_OVERDUE_DAYS,
   isBlacklistedCustomer,
   isLowScoreBlacklisted,
   isOverdueThresholdExceeded,
@@ -21,6 +22,7 @@ import {
 
 export const RISKY_MAX_SCORE_EXCLUSIVE = 7
 export const RISKY_PAYMENT_AVG_DAYS = 35
+export const DELAY_WATCH_DAYS = 35
 
 export function isMidRiskScore(c: CustomerSummary): boolean {
   return c.score_out_of_10 >= 6 && c.score_out_of_10 < RISKY_MAX_SCORE_EXCLUSIVE
@@ -34,9 +36,23 @@ export function isSlowPaymentAvg(c: CustomerSummary): boolean {
   )
 }
 
+export function isGoodGradeDelayWatch(c: CustomerSummary): boolean {
+  return (
+    c.score_out_of_10 >= 7 &&
+    c.net_balance > 0 &&
+    c.oldest_open_age_days > DELAY_WATCH_DAYS &&
+    c.oldest_open_age_days <= BLACKLIST_CRITICAL_OVERDUE_DAYS
+  )
+}
+
 export function isRiskyCustomer(c: CustomerSummary): boolean {
   if (c.is_archived) return false
-  return isBlacklistedCustomer(c) || isMidRiskScore(c) || isSlowPaymentAvg(c)
+  return (
+    isBlacklistedCustomer(c) ||
+    isMidRiskScore(c) ||
+    isSlowPaymentAvg(c) ||
+    isGoodGradeDelayWatch(c)
+  )
 }
 
 interface RiskyCustomersViewProps {
@@ -44,7 +60,7 @@ interface RiskyCustomersViewProps {
   onSelectCustomer: (customerId: number) => void
 }
 
-type RiskyFilter = 'ALL' | 'BLACKLIST' | 'SCORE_6_7' | 'SLOW_PAY'
+type RiskyFilter = 'ALL' | 'BLACKLIST' | 'SCORE_6_7' | 'SLOW_PAY' | 'DELAY_WATCH'
 type RiskySort = 'score_asc' | 'payment_avg_desc' | 'balance_desc' | 'overdue_desc' | 'name_asc'
 
 export function RiskyCustomersView({
@@ -62,6 +78,7 @@ export function RiskyCustomersView({
   const blacklistCount = riskyAll.filter(isBlacklistedCustomer).length
   const midScoreCount = riskyAll.filter(isMidRiskScore).length
   const slowPayCount = riskyAll.filter(isSlowPaymentAvg).length
+  const delayWatchCount = riskyAll.filter(isGoodGradeDelayWatch).length
 
   const totalRiskyBalance = riskyAll.reduce(
     (sum, c) => sum + Math.max(0, c.net_balance),
@@ -77,6 +94,7 @@ export function RiskyCustomersView({
       if (reasonFilter === 'BLACKLIST' && !isBlacklistedCustomer(c)) return false
       if (reasonFilter === 'SCORE_6_7' && !isMidRiskScore(c)) return false
       if (reasonFilter === 'SLOW_PAY' && !isSlowPaymentAvg(c)) return false
+      if (reasonFilter === 'DELAY_WATCH' && !isGoodGradeDelayWatch(c)) return false
 
       if (cityFilter !== 'ALL') {
         if (cityFilter === 'NONE' && c.city !== null) return false
@@ -119,9 +137,11 @@ export function RiskyCustomersView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Kara liste kriterleri (<strong>{BLACKLIST_OVERDUE_DAYS}+ gün</strong> gecikme veya puan{' '}
-            <strong>&lt; 6</strong>), puanı <strong>6,00–6,99</strong> arasında olanlar ve{' '}
-            <strong>ödeme ortalaması {RISKY_PAYMENT_AVG_DAYS} günü</strong> geçen aktif cariler listelenir.
+            Kara liste kriterleri (puan <strong>&lt; 6</strong>, puan &lt; 7 ve{' '}
+            <strong>{BLACKLIST_MID_OVERDUE_DAYS}+ gün</strong> veya tüm sınıflarda{' '}
+            <strong>{BLACKLIST_CRITICAL_OVERDUE_DAYS}+ gün</strong> açık borç), puanı{' '}
+            <strong>6,00–6,99</strong> arası olanlar, <strong>ödeme ortalaması {RISKY_PAYMENT_AVG_DAYS}+ gün</strong>{' '}
+            ve A–B sınıfı <strong>{DELAY_WATCH_DAYS}–{BLACKLIST_CRITICAL_OVERDUE_DAYS} gün gecikme takibi</strong> carileri listelenir.
           </p>
         </div>
 
@@ -142,6 +162,7 @@ export function RiskyCustomersView({
             [
               { id: 'ALL', label: `Tümü (${riskyAll.length})` },
               { id: 'BLACKLIST', label: `Kara Liste Kriteri (${blacklistCount})` },
+              { id: 'DELAY_WATCH', label: `A–B Gecikme Takibi (${delayWatchCount})` },
               { id: 'SCORE_6_7', label: `Puan 6–6,99 (${midScoreCount})` },
               { id: 'SLOW_PAY', label: `Ödeme Ort. > 35g (${slowPayCount})` },
             ] as { id: RiskyFilter; label: string }[]
@@ -237,6 +258,7 @@ export function RiskyCustomersView({
             const lowScore = isLowScoreBlacklisted(c)
             const midScore = isMidRiskScore(c)
             const slowPay = isSlowPaymentAvg(c)
+            const delayWatch = isGoodGradeDelayWatch(c)
             const isBlk = isBlacklistedCustomer(c)
 
             return (
@@ -281,7 +303,12 @@ export function RiskyCustomersView({
                     {overdue && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[#e60000]">
                         <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                        40+ Gün ({c.son_odemeden_gecen_gun}g)
+                        Kritik Borç Yaşı: {c.oldest_open_age_days}g
+                      </span>
+                    )}
+                    {delayWatch && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                        İyi Puan / Gecikme Takibi ({c.oldest_open_age_days}g)
                       </span>
                     )}
                     {lowScore && (

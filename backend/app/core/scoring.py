@@ -59,7 +59,7 @@ def compute_customer_score(
     else:
         data_confidence = "YUKSEK"
 
-    # 1. Borç Eritme Hızı & Açık Bakiye Yaşı (35 pts)
+    # 1. Borç Eritme Hızı & Açık Bakiye Yaşı (40 pts = 28 + 12)
     blended_days = float(fifo.blended_debt_days)
     speed_factor = _piecewise_linear(
         blended_days,
@@ -73,7 +73,7 @@ def compute_customer_score(
             (180.0, 0.00),
         ],
     )
-    blended_pts = Decimal(str(24.5 * speed_factor))
+    blended_pts = Decimal(str(28.0 * speed_factor))
 
     if fifo.open_debt_amount == ZERO:
         aging_factor = 1.0
@@ -89,7 +89,7 @@ def compute_customer_score(
                 (365.0, 0.00),
             ],
         )
-    aging_pts = Decimal(str(10.5 * aging_factor))
+    aging_pts = Decimal(str(12.0 * aging_factor))
     speed_total_pts = _q2(blended_pts + aging_pts)
 
     avg_closed_str = (
@@ -102,27 +102,27 @@ def compute_customer_score(
         f"(kapanan ort: {avg_closed_str}, en eski açık borç: {fifo.oldest_open_age_days} gün)."
     )
 
-    # 2. Tahsilat / Borç Oranı (30 pts)
+    # 2. Tahsilat / Borç Oranı (35 pts)
     if fifo.total_debit > ZERO:
         coll_ratio = min(Decimal("1.0"), fifo.total_credit / fifo.total_debit)
     else:
         coll_ratio = Decimal("1.0")
-    ratio_pts = _q2(coll_ratio * Decimal("30.0"))
+    ratio_pts = _q2(coll_ratio * Decimal("35.0"))
     ratio_expl = (
         f"Toplam alacak / toplam borç oranı: %{stats.brut_borc_kapatma_orani} "
         f"({fifo.total_credit:,.2f} / {fifo.total_debit:,.2f} {statement.currency})."
     )
 
-    # 3. Ödeme Düzenliliği, Güncellik & Ödeme Gücü (15 pts = 5 + 5 + 5)
+    # 3. Ödeme Düzenliliği, Güncellik & Ödeme Gücü (20 pts = 6 + 7 + 7)
     credit_events = stats.tahsilat_adedi + stats.iskonto_adedi + stats.alis_iade_fis_adedi
     if fifo.open_debt_amount == ZERO and credit_events > 0:
-        freq_pts = Decimal("5.00")
-        recency_pts = Decimal("5.00")
-        power_pts = Decimal("5.00")
+        freq_pts = Decimal("6.00")
+        recency_pts = Decimal("7.00")
+        power_pts = Decimal("7.00")
         reg_expl = "Açık borç yok; tüm dönem borçları kapatılmış."
     else:
         freq_ratio = min(1.0, credit_events / max(1, debit_events))
-        freq_pts = Decimal(str(5.0 * freq_ratio))
+        freq_pts = Decimal(str(6.0 * freq_ratio))
         if stats.son_tahsilattan_gecen_gun is None:
             recency_factor = 0.0
             recency_note = "hiç tahsilat kaydı yok"
@@ -138,7 +138,7 @@ def compute_customer_score(
                 ],
             )
             recency_note = f"son tahsilattan {stats.son_tahsilattan_gecen_gun} gün geçmiş"
-        recency_pts = Decimal(str(5.0 * recency_factor))
+        recency_pts = Decimal(str(7.0 * recency_factor))
 
         if stats.ortalama_odeme_bakiye_orani is not None:
             cov_float = float(stats.ortalama_odeme_bakiye_orani)
@@ -156,7 +156,7 @@ def compute_customer_score(
             power_factor = 0.0
             power_note = "ödeme gücü hesaplanamadı"
         # Scale payment power by recency so 180+ day dormant debtors don't get full marks from old payments
-        power_pts = Decimal(str(5.0 * power_factor * (0.35 + 0.65 * recency_factor)))
+        power_pts = Decimal(str(7.0 * power_factor * (0.35 + 0.65 * recency_factor)))
         reg_expl = (
             f"{credit_events} alacak / {debit_events} borç hareketi; "
             f"{recency_note}; {power_note}."
@@ -182,26 +182,26 @@ def compute_customer_score(
         "(skora etkisi %5 ile sınırlandırıldı)."
     )
 
-    # 5. Kredi Risk Limiti Uyumu (15 pts)
+    # Native 100-point breakdown (Credit limit is tracked separately and does not affect score)
     components = [
         ScoreComponent(
             key="borc_eritme_hizi",
             label="Borç Eritme Hızı ve Açık Bakiye Yaşı",
-            weight_points=Decimal("35.00"),
+            weight_points=Decimal("40.00"),
             earned_points=speed_total_pts,
             explanation=speed_expl,
         ),
         ScoreComponent(
             key="tahsilat_orani",
             label="Tahsilat / Borç Kapatma Oranı",
-            weight_points=Decimal("30.00"),
+            weight_points=Decimal("35.00"),
             earned_points=ratio_pts,
             explanation=ratio_expl,
         ),
         ScoreComponent(
             key="odeme_duzenliligi",
-            label="Ödeme Düzenliliği ve Güncellik",
-            weight_points=Decimal("15.00"),
+            label="Ödeme Düzenliliği, Güncellik ve Güç",
+            weight_points=Decimal("20.00"),
             earned_points=regularity_pts,
             explanation=reg_expl,
         ),
@@ -214,7 +214,7 @@ def compute_customer_score(
         ),
     ]
 
-    earned_85 = speed_total_pts + ratio_pts + regularity_pts + volume_pts
+    raw_100 = _q2(speed_total_pts + ratio_pts + regularity_pts + volume_pts)
 
     utilization_pct: Optional[Decimal] = None
     if credit_limit is not None and credit_limit > ZERO:
@@ -234,48 +234,8 @@ def compute_customer_score(
             )
         else:
             limit_status = "NORMAL"
-
-        limit_factor = _piecewise_linear(
-            util_float,
-            [
-                (50.0, 1.00),
-                (80.0, 0.73),
-                (100.0, 0.40),
-                (125.0, 0.00),
-            ],
-        )
-        limit_pts = _q2(Decimal(str(15.0 * limit_factor)))
-        limit_expl = (
-            f"Risk limiti kullanımı: %{utilization_pct} "
-            f"({open_bal:,.2f} / {credit_limit:,.2f} {statement.currency})."
-        )
-        components.insert(
-            3,
-            ScoreComponent(
-                key="risk_limiti",
-                label="Kredi Risk Limiti Uyumu",
-                weight_points=Decimal("15.00"),
-                earned_points=limit_pts,
-                explanation=limit_expl,
-            ),
-        )
-        raw_100 = _q2(earned_85 + limit_pts)
     else:
         limit_status = "TANIMSIZ"
-        warnings.append(
-            "Müşteri için kredi risk limiti tanımlanmadığından skor 85 puan üzerinden normalize edildi."
-        )
-        raw_100 = _q2((earned_85 / Decimal("85.00")) * Decimal("100.00"))
-        components.insert(
-            3,
-            ScoreComponent(
-                key="risk_limiti",
-                label="Kredi Risk Limiti Uyumu",
-                weight_points=Decimal("0.00"),
-                earned_points=ZERO,
-                explanation="Limit tanımlanmadı (skordan düşülmedi, diğer kriterler normalize edildi).",
-            ),
-        )
 
     if (
         fifo.net_balance > ZERO

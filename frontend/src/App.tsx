@@ -7,6 +7,7 @@ import {
   Award,
   Ban,
   Building2,
+  Clock,
   FileUp,
   Home,
   LogOut,
@@ -25,6 +26,7 @@ import { AuthView } from './components/AuthView'
 import { BlacklistView, isBlacklistedCustomer } from './components/BlacklistView'
 import { CityAveragesView } from './components/CityAveragesView'
 import { CustomerDetailView } from './components/CustomerDetailView'
+import { DelayedCustomersView, isDelayedCustomer } from './components/DelayedCustomersView'
 import { RiskyCustomersView, isRiskyCustomer } from './components/RiskyCustomersView'
 import { UploadDialog } from './components/UploadDialog'
 import { UsersView } from './components/UsersModal'
@@ -38,7 +40,7 @@ import {
   scoreCardTheme,
 } from './utils/format'
 
-type NavSection = 'home' | 'customers' | 'risky' | 'blacklist' | 'cities' | 'users'
+type NavSection = 'home' | 'customers' | 'delayed' | 'risky' | 'blacklist' | 'cities' | 'users'
 type SortOption =
   | 'score_asc'
   | 'score_desc'
@@ -54,7 +56,7 @@ export function App() {
 
   const [activeSection, setActiveSection] = useState<NavSection>('home')
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null)
-  const [detailOrigin, setDetailOrigin] = useState<'customers' | 'risky' | 'blacklist'>('customers')
+  const [detailOrigin, setDetailOrigin] = useState<'customers' | 'delayed' | 'risky' | 'blacklist'>('customers')
   const [pageTransitioning, setPageTransitioning] = useState(false)
   const transitionTimerRef = useRef<number | null>(null)
 
@@ -159,7 +161,7 @@ export function App() {
 
   function openCustomerDetail(
     customerId: number,
-    origin: 'customers' | 'risky' | 'blacklist' = 'customers'
+    origin: 'customers' | 'delayed' | 'risky' | 'blacklist' = 'customers'
   ) {
     setMobileMenuOpen(false)
     triggerPageTransition(() => {
@@ -201,6 +203,7 @@ export function App() {
 
   const activeCustomersCount = customers.filter((c) => !c.is_archived).length
   const archivedCustomersCount = customers.length - activeCustomersCount
+  const delayedCount = customers.filter(isDelayedCustomer).length
   const riskyCount = customers.filter(isRiskyCustomer).length
   const blacklistCount = customers.filter(isBlacklistedCustomer).length
 
@@ -285,6 +288,7 @@ export function App() {
   const navItems: { id: NavSection; label: string; icon: typeof Home; hidden?: boolean }[] = [
     { id: 'home', label: 'Ana Sayfa', icon: Home },
     { id: 'customers', label: 'Müşteriler', icon: Building2 },
+    { id: 'delayed', label: 'Geciken Müşteriler', icon: Clock },
     { id: 'risky', label: 'Riskli Müşteriler', icon: ShieldAlert },
     { id: 'blacklist', label: 'Kara Liste', icon: Ban },
     { id: 'cities', label: 'Şehir Ortalamaları', icon: MapPin },
@@ -372,6 +376,17 @@ export function App() {
                       }`}
                     >
                       {activeCustomersCount}
+                    </span>
+                  )}
+                  {item.id === 'delayed' && delayedCount > 0 && (
+                    <span
+                      className={`text-[11px] px-1.5 py-0.5 rounded font-semibold tabular-nums ${
+                        isActive
+                          ? 'bg-[#e60000] text-white'
+                          : 'bg-orange-50 text-orange-700'
+                      }`}
+                    >
+                      {delayedCount}
                     </span>
                   )}
                   {item.id === 'risky' && riskyCount > 0 && (
@@ -536,6 +551,7 @@ export function App() {
               }}
             />
           ) : (activeSection === 'customers' ||
+              activeSection === 'delayed' ||
               activeSection === 'risky' ||
               activeSection === 'blacklist') &&
             selectedCustomerId !== null ? (
@@ -554,6 +570,11 @@ export function App() {
                 setUploadOpen(true)
               }}
               onCustomerChanged={() => setRefreshCounter((c) => c + 1)}
+            />
+          ) : activeSection === 'delayed' ? (
+            <DelayedCustomersView
+              customers={customers}
+              onSelectCustomer={(id) => openCustomerDetail(id, 'delayed')}
             />
           ) : activeSection === 'risky' ? (
             <RiskyCustomersView

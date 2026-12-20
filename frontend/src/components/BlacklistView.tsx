@@ -13,15 +13,14 @@ import {
   gradeBadgeClass,
 } from '../utils/format'
 
-export const BLACKLIST_OVERDUE_DAYS = 40
+export const BLACKLIST_MID_OVERDUE_DAYS = 40
+export const BLACKLIST_CRITICAL_OVERDUE_DAYS = 60
 export const BLACKLIST_MIN_SCORE = 6
 
 export function isOverdueThresholdExceeded(c: CustomerSummary): boolean {
-  return (
-    c.net_balance > 0 &&
-    c.son_odemeden_gecen_gun !== null &&
-    c.son_odemeden_gecen_gun > BLACKLIST_OVERDUE_DAYS
-  )
+  if (c.net_balance <= 0) return false
+  if (c.oldest_open_age_days > BLACKLIST_CRITICAL_OVERDUE_DAYS) return true
+  return c.score_out_of_10 < 7 && c.oldest_open_age_days > BLACKLIST_MID_OVERDUE_DAYS
 }
 
 export function isLowScoreBlacklisted(c: CustomerSummary): boolean {
@@ -115,9 +114,10 @@ export function BlacklistView({
             </h1>
           </div>
           <p className="text-xs text-neutral-500 mt-1">
-            Son ödemesi <strong>{BLACKLIST_OVERDUE_DAYS} günü geçen</strong> (açık borçlu) veya
-            puanı <strong>{BLACKLIST_MIN_SCORE},00&apos;ın altında</strong> kalan aktif cariler
-            otomatik listelenir.
+            Puanı <strong>{BLACKLIST_MIN_SCORE},00&apos;ın altında</strong> olanlar, puanı 7&apos;nin
+            altında olup açık borcu <strong>{BLACKLIST_MID_OVERDUE_DAYS} günü</strong> geçenler veya
+            sınıfı fark etmeksizin açık borcu <strong>{BLACKLIST_CRITICAL_OVERDUE_DAYS} günü</strong>{' '}
+            aşan aktif cariler listelenir.
           </p>
         </div>
 
@@ -137,7 +137,7 @@ export function BlacklistView({
           {(
             [
               { id: 'ALL', label: `Tümü (${blacklistedAll.length})` },
-              { id: 'OVERDUE', label: `40+ Gün Gecikme (${overdueOnlyCount})` },
+              { id: 'OVERDUE', label: `Kritik Gecikme (${overdueOnlyCount})` },
               { id: 'LOW_SCORE', label: `Puan < 6 (${lowScoreCount})` },
               { id: 'BOTH', label: `Her İkisi (${bothCount})` },
             ] as { id: ReasonFilter; label: string }[]
@@ -205,8 +205,9 @@ export function BlacklistView({
           <Ban className="w-8 h-8 text-emerald-600 mx-auto" />
           <h2 className="text-sm font-bold text-neutral-900">Kara listede müşteri yok</h2>
           <p className="text-xs text-neutral-500">
-            Şu anda puanı {BLACKLIST_MIN_SCORE},00 altında veya son ödemesi{' '}
-            {BLACKLIST_OVERDUE_DAYS} günü geçen açık borçlu aktif cari bulunmuyor.
+            Şu anda puanı {BLACKLIST_MIN_SCORE},00 altında veya kritik gecikme eşiklerini (
+            {BLACKLIST_MID_OVERDUE_DAYS} / {BLACKLIST_CRITICAL_OVERDUE_DAYS} gün) aşan aktif cari
+            bulunmuyor.
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -265,7 +266,7 @@ export function BlacklistView({
                     {overdue && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[#e60000]">
                         <AlertTriangle className="w-3 h-3 text-yellow-500 fill-yellow-300" />
-                        40+ Gün Ödeme Yok ({c.son_odemeden_gecen_gun}g)
+                        Açık Borç: {c.oldest_open_age_days}g
                       </span>
                     )}
                     {lowScore && (
