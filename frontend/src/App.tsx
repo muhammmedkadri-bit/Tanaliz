@@ -312,7 +312,7 @@ export function App() {
     },
     {
       id: 'delayed',
-      label: 'Geciken Müşteriler',
+      label: 'Geciken Ödemeler',
       icon: Clock,
       tone: 'brand' as const,
       count: delayedCount,

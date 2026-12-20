@@ -67,7 +67,7 @@ interface RiskyCustomersViewProps {
 }
 
 type RiskyFilter = 'ALL' | 'ERIMEYEN' | 'SCORE_6_7' | 'SLOW_PAY' | 'DELAY_WATCH'
-type RiskySort = 'score_asc' | 'payment_avg_desc' | 'balance_desc' | 'overdue_desc' | 'name_asc'
+type RiskySort = 'score_asc' | 'score_desc' | 'payment_avg_desc' | 'balance_desc' | 'overdue_desc' | 'name_asc'
 
 export function RiskyCustomersView({
   customers,
@@ -120,6 +120,8 @@ export function RiskyCustomersView({
       switch (sortBy) {
         case 'score_asc':
           return a.score_out_of_10 - b.score_out_of_10
+        case 'score_desc':
+          return b.score_out_of_10 - a.score_out_of_10
         case 'payment_avg_desc':
           return (b.ortalama_odeme_gunu ?? -1) - (a.ortalama_odeme_gunu ?? -1)
         case 'overdue_desc':
@@ -165,34 +167,9 @@ export function RiskyCustomersView({
       </div>
 
       {/* Filter Tabs & Search Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3 surface !rounded-xl p-3">
-        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0">
-          {(
-            [
-              { id: 'ALL', label: `Tümü (${riskyAll.length})` },
-              { id: 'ERIMEYEN', label: `Erimeyen Borçlanma (${erimeyenCount})` },
-              { id: 'DELAY_WATCH', label: `A–B Gecikme Takibi (${delayWatchCount})` },
-              { id: 'SCORE_6_7', label: `Puan 5–6,99 (${midScoreCount})` },
-              { id: 'SLOW_PAY', label: `Ödeme Ort. > 35g (${slowPayCount})` },
-            ] as { id: RiskyFilter; label: string }[]
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setReasonFilter(tab.id)}
-              className={`h-9 sm:h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                reasonFilter === tab.id
-                  ? 'bg-brand-600 text-white shadow-sm'
-                  : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
+      <div className="surface !rounded-xl p-3">
         <search className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <div className="relative col-span-2">
+          <div className="relative col-span-2 sm:flex-1 sm:min-w-56">
             <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -200,9 +177,26 @@ export function RiskyCustomersView({
               placeholder="Müşteri, şehir veya VKN ara..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-10 sm:h-9 w-full sm:w-56 rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-xs shadow-xs"
+              className="h-10 sm:h-9 w-full rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-xs shadow-xs"
             />
           </div>
+
+          <select
+            aria-label="Risk nedeni filtresi"
+            value={reasonFilter}
+            onChange={(e) => setReasonFilter(e.target.value as RiskyFilter)}
+            className={`col-span-2 sm:col-span-1 h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border px-2.5 text-xs bg-white shadow-xs font-medium ${
+              reasonFilter === 'ALL'
+                ? 'border-neutral-200 text-neutral-700'
+                : 'border-brand-300 text-brand-700 ring-1 ring-brand-100'
+            }`}
+          >
+            <option value="ALL">Tüm Riskler ({riskyAll.length})</option>
+            <option value="ERIMEYEN">Erimeyen Borçlanma ({erimeyenCount})</option>
+            <option value="DELAY_WATCH">A–B Gecikme Takibi ({delayWatchCount})</option>
+            <option value="SCORE_6_7">Puan 5–6,99 ({midScoreCount})</option>
+            <option value="SLOW_PAY">Ödeme Ort. &gt; 35g ({slowPayCount})</option>
+          </select>
 
           <select
             aria-label="Riskli müşteri şehir filtresi"
@@ -226,6 +220,7 @@ export function RiskyCustomersView({
             className="h-10 sm:h-9 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs bg-white shadow-xs font-medium text-neutral-700"
           >
             <option value="score_asc">Puan: En Düşük → Yüksek</option>
+            <option value="score_desc">Puan: En Yüksek → Düşük</option>
             <option value="payment_avg_desc">Ödeme Ort.: En Uzun</option>
             <option value="overdue_desc">Son Ödeme Gecikmesi: En Uzun</option>
             <option value="balance_desc">Açık Bakiye: En Yüksek</option>
