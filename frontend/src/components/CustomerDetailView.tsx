@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import { Icon3D, gradeTone } from './ui/Icon3D'
 import { api } from '../api'
+import { PdfShareSheet, canShareFiles } from './PdfShareSheet'
 import type { CustomerDetail, UserRole } from '../types'
 import {
   scoreCardTheme,
@@ -68,6 +69,7 @@ export function CustomerDetailView({
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
 
   const [ledgerOpen, setLedgerOpen] = useState(false)
+  const [pdfSheetOpen, setPdfSheetOpen] = useState(false)
   const [txSearch, setTxSearch] = useState('')
   const [txCategory, setTxCategory] = useState('ALL')
   const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({})
@@ -268,7 +270,11 @@ export function CustomerDetailView({
           </button>
           <button
             type="button"
-            onClick={() => void api.downloadCustomerPdfReport(customer.id, customer.name)}
+            onClick={() =>
+              canShareFiles()
+                ? setPdfSheetOpen(true)
+                : void api.downloadCustomerPdfReport(customer.id, customer.name)
+            }
             className="btn-secondary inline-flex items-center gap-1 sm:gap-1.5 rounded-lg font-semibold cursor-pointer flex-col sm:flex-row h-14 sm:h-9 justify-center text-[11px] sm:text-xs px-1 sm:px-3"
           >
             <FileText className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="sm:hidden">PDF</span><span className="hidden sm:inline">PDF İndir</span>
@@ -961,6 +967,12 @@ Açık Bakiye Yaşı
           </div>
         )}
       </section>
+      <PdfShareSheet
+        open={pdfSheetOpen}
+        customerId={customer.id}
+        customerName={customer.name}
+        onClose={() => setPdfSheetOpen(false)}
+      />
     </div>
   )
 }

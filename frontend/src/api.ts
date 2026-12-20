@@ -51,6 +51,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>
 }
 
+export function saveFile(file: File) {
+  const url = URL.createObjectURL(file)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  // iOS Safari dosyayı açarken URL'ye hâlâ ihtiyaç duyar
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 export const api = {
   setupStatus: () => request<{ needs_setup: boolean }>('/api/auth/setup-status'),
   setupAdmin: (payload: { email: string; full_name: string; password: string }) =>
@@ -148,20 +160,23 @@ export const api = {
     a.remove()
     URL.revokeObjectURL(url)
   },
-  downloadCustomerPdfReport: async (id: number, customerName: string) => {
+  fetchCustomerPdfReport: async (id: number, customerName: string): Promise<File> => {
     const token = getStoredToken()
     const res = await fetch(`/api/customers/${id}/report.pdf`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) throw new Error('PDF durum raporu indirilemedi.')
     const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${customerName}-durum-raporu.pdf`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
+    const safeName = customerName.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'musteri'
+    return new File([blob], `${safeName}-durum-raporu.pdf`, { type: 'application/pdf' })
+  },
+  saveFile,
+  downloadCustomerPdfReport: async (id: number, customerName: string) => {
+    const token = getStoredToken()
+    const res = await fetch(`/api/customers/${id}/report.pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!res.ok) throw new Error('PDF durum raporu indirilemedi.')
+    saveFile(new File([await res.blob()], `${customerName}-durum-raporu.pdf`, { type: 'application/pdf' }))
   },
 }

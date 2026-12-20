@@ -486,11 +486,11 @@ export function App() {
   const showLoaderOverlay = pageTransitioning || (dataLoading && !summary)
 
   const gradeBarStyle: Record<string, string> = {
-    A: 'from-neutral-300 to-neutral-400',
-    B: 'from-brand-200 to-brand-300',
-    C: 'from-brand-300 to-brand-400',
-    D: 'from-brand-500 to-brand-600',
-    E: 'from-brand-700 to-brand-900',
+    A: 'from-emerald-400 to-emerald-600',
+    B: 'from-teal-400 to-teal-600',
+    C: 'from-amber-300 to-amber-500',
+    D: 'from-orange-400 to-orange-600',
+    E: 'from-brand-500 to-brand-700',
   }
   // Pasta grafik renkleri (A güvenli → E en riskli; kırmızı tonları)
   const gradeSliceColor: Record<string, string> = {

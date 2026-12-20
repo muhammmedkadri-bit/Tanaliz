@@ -204,7 +204,7 @@ def build_customer_report_pdf_bytes(
             </tr>
             """
         aging_section = f"""
-        <div class="section-title">Açık Bakiye Yaşlandırma Özeti</div>
+        <table class="section-title"><tr><td style="width:22px;"><img src="icons/hourglass.png" width="16"/></td><td>Açık Bakiye Yaşlandırma Özeti</td></tr></table>
         <table class="data-table">
           <thead>
             <tr>
@@ -219,7 +219,7 @@ def build_customer_report_pdf_bytes(
         """
     else:
         aging_section = """
-        <div class="section-title">Açık Bakiye Durumu</div>
+        <table class="section-title"><tr><td style="width:22px;"><img src="icons/hourglass.png" width="16"/></td><td>Açık Bakiye Durumu</td></tr></table>
         <div style="background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; padding:10px 14px; font-size:10pt; font-weight:bold;">
           Dönem içi tüm borçlar kapatılmıştır; açık bakiye bulunmamaktadır.
         </div>
@@ -229,7 +229,7 @@ def build_customer_report_pdf_bytes(
         statement.transactions,
         key=lambda t: (t.tx_date, t.line_index),
         reverse=True,
-    )[:20]
+    )[:10]
 
     tx_rows_html = ""
     for tx in recent_txs:
@@ -275,68 +275,99 @@ def build_customer_report_pdf_bytes(
     def bar(pct: float, color: str = RED) -> str:
         pct = max(0.0, min(100.0, pct))
         return (
-            '<table class="bar"><tr>'
-            f'<td style="width:{pct:.1f}%; background:{color}; height:6px;"></td>'
-            f'<td style="width:{100 - pct:.1f}%; background:#f1f1f3; height:6px;"></td>'
-            "</tr></table>"
+            '<div style="background:#f1f1f3; height:6px; width:100%;">'
+            f'<div style="background:{color}; height:6px; width:{pct:.1f}%;"></div>'
+            "</div>"
         )
 
-    def card(label: str, value: str, sub: str, pct: float, color: str = RED, value_color: str = "#18181b") -> str:
+    GRADE_COLORS = {"A": "#059669", "B": "#0d9488", "C": "#d97706", "D": "#ea580c", "E": RED}
+    grade_color = GRADE_COLORS.get(grade, RED)
+
+    def card(
+        icon: str,
+        label: str,
+        value: str,
+        sub: str,
+        pct: float,
+        color: str = RED,
+        value_color: str = "#18181b",
+        border: str = "#e4e4e7",
+        border_w: str = "1px",
+    ) -> str:
         return f"""
-        <td class="kpi">
-          <div class="kpi-accent"></div>
-          <div class="kpi-label">{html.escape(label)}</div>
+        <td class="kpi" style="border:{border_w} solid {border};">
+          <div class="kpi-accent" style="background:{color};"></div>
+          <table class="kpi-head"><tr>
+            <td style="width:30px;"><img src="icons/{icon}.png" width="24"/></td>
+            <td class="kpi-label">{html.escape(label)}</td>
+          </tr></table>
           <div class="kpi-value" style="color:{value_color};">{value}</div>
           {bar(pct, color)}
           <div class="kpi-sub">{sub}</div>
         </td>"""
 
-    score_color = RED if grade in ("D", "E") else ("#f97316" if grade == "C" else "#18181b")
     pay_color = RED if avg_pay is not None and avg_pay > 35 else "#18181b"
     gecen_color = RED if gecen is not None and gecen > 35 and net_bal > 0 else "#18181b"
 
-    cards_row1 = (
+    # Geniş açık bakiye kutusu (son ödemeden geçen süre de içinde)
+    hero = f"""
+    <table class="hero">
+      <tr>
+        <td class="hero-main">
+          <table class="kpi-head"><tr>
+            <td style="width:40px;"><img src="icons/wallet.png" width="32"/></td>
+            <td>
+              <div class="kpi-label">Açık Bakiye</div>
+              <div class="hero-sub">{html.escape(balance_label)} · tüm zamanlar cirosunun %{open_pct:.1f}'i</div>
+            </td>
+          </tr></table>
+          <div class="hero-value" style="color:{balance_color};">{_fmt_tr_money(net_bal, cur)}</div>
+          {bar(open_pct)}
+        </td>
+        <td class="hero-side">
+          <table class="kpi-head"><tr>
+            <td style="width:30px;"><img src="icons/calendar-clock.png" width="24"/></td>
+            <td class="kpi-label">Son Ödemeden Geçen Süre</td>
+          </tr></table>
+          <div class="side-value" style="color:{gecen_color};">{f'{gecen} <span class="kpi-unit">gün</span>' if gecen is not None else "—"}</div>
+          <div class="kpi-sub">{f"Son ödeme: {_fmt_tr_date(stats.son_odeme_tarihi)}" if stats.son_odeme_tarihi else "Ödeme kaydı yok"}</div>
+        </td>
+      </tr>
+    </table>"""
+
+    cards_row = (
         card(
-            "Açık Bakiye",
-            _fmt_tr_money(net_bal, cur),
-            f"{html.escape(balance_label)} · cironun %{open_pct:.1f}'i",
-            open_pct,
-            value_color=balance_color,
-        )
-        + card(
+            f"gauge-{grade}" if grade in GRADE_COLORS else "gauge",
             "10 Üzerinden Puan",
-            f'{score_val:.2f} <span class="kpi-unit">/ 10 · Sınıf {html.escape(grade)}</span>',
-            html.escape(grade_text),
+            f'{score_val:.2f} <span class="kpi-unit">/ 10</span>',
+            f'<b style="color:{grade_color};">Sınıf {html.escape(grade)}</b> · {html.escape(grade_text)}',
             score_val * 10,
-            value_color=score_color,
+            color=grade_color,
+            value_color=grade_color,
+            border=grade_color,
+            border_w="1.5px",
         )
         + card(
+            "clock",
             "Ortalama Ödeme Günü",
             f'{avg_pay:.1f} <span class="kpi-unit">gün</span>' if avg_pay is not None else "—",
-            "Vade 35 gün · ölçek 90 gün" if avg_pay is not None else "Ödeme kaydı yok",
+            "Vade 35 gün" if avg_pay is not None else "Ödeme kaydı yok",
             (avg_pay / 90 * 100) if avg_pay is not None else 0,
             value_color=pay_color,
         )
-    )
-    cards_row2 = (
-        card(
+        + card(
+            "trending-up",
             "Tüm Zamanlar Cirosu",
             _fmt_tr_money(stats.satis_faturasi_tutari, cur),
-            f"{stats.satis_faturasi_adedi} fatura · %{tahsil_pct:.1f} tahsil edildi",
+            f"{stats.satis_faturasi_adedi} fatura · %{tahsil_pct:.1f} tahsil",
             tahsil_pct,
         )
         + card(
-            "Bırakılan Ortalama Borç",
+            "scale",
+            "Bırakılan Ort. Borç",
             _fmt_tr_money(stats.birakilan_borc_ortalamasi, cur),
             f"Tepe borç {_fmt_tr_money(stats.tepe_borc_bakiyesi, cur)}",
             birakilan_pct,
-        )
-        + card(
-            "Son Ödemeden Geçen Süre",
-            f'{gecen} <span class="kpi-unit">gün</span>' if gecen is not None else "—",
-            f"Son ödeme: {_fmt_tr_date(stats.son_odeme_tarihi)}" if stats.son_odeme_tarihi else "Ödeme kaydı yok",
-            (gecen / 90 * 100) if gecen is not None else 0,
-            value_color=gecen_color,
         )
     )
 
@@ -367,29 +398,39 @@ def build_customer_report_pdf_bytes(
         .info-table td {{ padding: 1.5px 0; vertical-align: top; }}
         .info-k {{ color: #71717a; width: 78px; }}
         .info-v {{ color: #27272a; font-weight: bold; }}
-        .kpis {{ width: 100%; border-collapse: separate; border-spacing: 8px 8px; margin: 0 -8px 6px -8px; }}
+        .hero {{ width: 100%; border-collapse: collapse; border: 1px solid #e4e4e7; border-top: 3px solid {RED}; margin-bottom: 8px; }}
+        .hero td {{ vertical-align: top; }}
+        .hero-main {{ width: 64%; padding: 12px 16px 14px 14px; }}
+        .hero-side {{ width: 36%; padding: 12px 14px 14px 16px; border-left: 1px solid #e4e4e7; background: #fafafa; }}
+        .hero-value {{ font-size: 24pt; font-weight: bold; margin: 8px 0 8px 0; }}
+        .hero-sub {{ font-size: 7.5pt; color: #71717a; }}
+        .side-value {{ font-size: 18pt; font-weight: bold; margin: 8px 0 4px 0; }}
+        .kpis {{ width: 100%; border-collapse: separate; border-spacing: 7px 0; margin: 0 -7px 4px -7px; }}
         .kpi {{
-          width: 33.3%;
+          width: 25%;
           background: #ffffff;
-          border: 1px solid #e4e4e7;
-          padding: 0 12px 11px 12px;
+          padding: 0 10px 10px 10px;
           vertical-align: top;
         }}
-        .kpi-accent {{ background: {RED}; height: 3px; margin: 0 -12px 9px -12px; }}
-        .kpi-label {{ font-size: 7.5pt; font-weight: bold; text-transform: uppercase; color: #71717a; letter-spacing: 0.5px; }}
-        .kpi-value {{ font-size: 15pt; font-weight: bold; margin: 4px 0 7px 0; }}
+        .kpi-accent {{ height: 3px; margin: 0 -10px 8px -10px; }}
+        .kpi-head {{ width: 100%; border-collapse: collapse; }}
+        .kpi-head td {{ vertical-align: middle; padding: 0; }}
+        .kpi-label {{ font-size: 7.3pt; font-weight: bold; color: #52525b; }}
+        .kpi-value {{ font-size: 13pt; font-weight: bold; margin: 6px 0 6px 0; }}
         .kpi-unit {{ font-size: 8.5pt; font-weight: normal; color: #71717a; }}
         .kpi-sub {{ font-size: 7.5pt; color: #71717a; margin-top: 6px; }}
         .bar {{ width: 100%; border-collapse: collapse; }}
         .bar td {{ padding: 0; font-size: 1pt; }}
         .section-title {{
+          width: 100%;
+          border-collapse: collapse;
           font-size: 10pt;
           font-weight: bold;
           color: #18181b;
           border-bottom: 2px solid {RED};
-          padding-bottom: 4px;
           margin: 14px 0 8px 0;
         }}
+        .section-title td {{ vertical-align: middle; padding: 0 0 4px 0; }}
         .data-table {{ width: 100%; border-collapse: collapse; font-size: 8.5pt; }}
         .data-table thead th {{
           background: #fafafa;
@@ -433,14 +474,14 @@ def build_customer_report_pdf_bytes(
         </tr>
       </table>
 
+      {hero}
       <table class="kpis">
-        <tr>{cards_row1}</tr>
-        <tr>{cards_row2}</tr>
+        <tr>{cards_row}</tr>
       </table>
 
       {aging_section}
 
-      <div class="section-title">Son Cari Hareketler (En Yeni {len(recent_txs)} İşlem)</div>
+      <table class="section-title"><tr><td style="width:22px;"><img src="icons/list.png" width="16"/></td><td>Son Cari Hareketler (En Yeni {len(recent_txs)} İşlem)</td></tr></table>
       <table class="data-table">
         <thead>
           <tr>
@@ -467,12 +508,24 @@ def build_customer_report_pdf_bytes(
     pdf_buf = BytesIO()
     writer = pymupdf.DocumentWriter(pdf_buf)
     mediabox = pymupdf.paper_rect("a4")
-    where = mediabox + (32, 32, -32, -32)
-    more = True
-    while more:
-        dev = writer.begin_page(mediabox)
-        more, _ = story.place(where)
-        story.draw(dev, pymupdf.Identity)
-        writer.end_page()
+    margin = 32
+    content = pymupdf.Rect(0, 0, mediabox.width - 2 * margin, mediabox.height - 2 * margin)
+    # Tek sayfa: içerik sığmazsa orantılı küçültülür
+    fit = story.fit_scale(content, scale_min=1, scale_max=3)
+    scale = fit.parameter if fit.big_enough else 3
+    story.reset()
+    story.place(content * scale)
+    dev = writer.begin_page(mediabox)
+    story.draw(dev, pymupdf.Matrix(1 / scale, 0, 0, 1 / scale, margin, margin))
+    writer.end_page()
     writer.close()
-    return pdf_buf.getvalue()
+
+    # Yalnızca kullanılan harfleri göm: ~2,7 MB → ~0,2 MB (WhatsApp ile rahat gönderilir)
+    doc = pymupdf.open("pdf", pdf_buf.getvalue())
+    try:
+        doc.subset_fonts()
+    except Exception:  # alt kümeleme başarısız olsa da rapor üretilsin
+        pass
+    out = doc.tobytes(garbage=4, deflate=True)
+    doc.close()
+    return out
