@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -243,7 +243,7 @@ def test_parse_and_reconcile_tatar_oto_with_negative_balances():
 
     score = compute_customer_score(st, fifo, stats)
     assert score.risk_grade == "B"
-    assert score.score_out_of_10 > Decimal("7.50")
+    assert score.score_out_of_10 >= Decimal("7.00")
 
 
 def test_closing_negative_balance_advance_credit():
@@ -293,7 +293,11 @@ def test_closing_negative_balance_advance_credit():
     score = compute_customer_score(st, fifo, stats, credit_limit=Decimal("20000.00"))
     assert score.credit_limit_status == "NORMAL"
     assert score.credit_limit_utilization_pct == Decimal("0.00")
-    assert score.score_out_of_10 >= Decimal("9.00")
+    # v2: every component is perfect, but one invoice is too little evidence for an A;
+    # the score is pulled toward neutral 5.00 and flagged as low-confidence.
+    assert all(c.earned_points == c.weight_points for c in score.components)
+    assert score.data_confidence == "YETERSIZ"
+    assert Decimal("5.00") < score.score_out_of_10 < Decimal("7.00")
 
 
 def test_time_weighted_avg_debt_and_payment_frequency():
@@ -459,3 +463,129 @@ def test_sneaky_debt_and_post_payment_median():
 
     score = compute_customer_score(st, fifo, stats)
     assert any("Sinsi borçlanma eğilimi" in w for w in score.warnings)
+
+
+# ---------------------------------------------------------------------------
+# Puanlama v2
+# ---------------------------------------------------------------------------
+
+
+def _tx(idx, d, debit="0", credit="0"):
+    debit, credit = Decimal(debit), Decimal(credit)
+    is_debit = debit > 0
+    return ParsedTransaction(
+        line_index=idx,
+        page_number=1,
+        tx_date=d,
+        title="Satış Faturası" if is_debit else "Müşteriden Tahsilat",
+        raw_description="",
+        category=TransactionCategory.SATIS_FATURASI if is_debit else TransactionCategory.TAHSILAT,
+        debit=debit,
+        credit=credit,
+        running_balance=Decimal("0"),
+    )
+
+
+def _score(txs, as_of):
+    st = ParsedStatement(
+        customer_name="Test",
+        page_count=1,
+        source_hash="t",
+        transactions=txs,
+        reconciliation=ReconciliationReport(passed=True),
+    )
+    fifo = compute_fifo_analysis(txs, as_of_date=as_of)
+    stats = compute_statement_statistics(st, as_of_date=as_of)
+    return compute_customer_score(st, fifo, stats)
+
+
+def _comp(score, key):
+    return next(c for c in score.components if c.key == key)
+
+
+def test_v2_paying_within_term_is_not_penalized():
+    # 10 monthly invoices, each paid 25 days later (inside the 30-day term).
+    txs, i = [], 1
+    for m in range(1, 11):
+        txs.append(_tx(i, date(2026, m, 1), debit="10000")); i += 1
+        txs.append(_tx(i, date(2026, m, 26), credit="10000")); i += 1
+    score = _score(txs, date(2026, 11, 15))
+    assert _comp(score, "odeme_dakikligi").earned_points == Decimal("35.00")
+    assert score.risk_grade == "A"
+    assert score.data_confidence == "YUKSEK"
+
+
+def test_v2_monthly_lump_sum_payer_not_penalized_for_frequency():
+    # 4 invoices per month, settled with one payment at month end.
+    txs, i = [], 1
+    for m in range(1, 7):
+        for day in (1, 8, 15, 22):
+            txs.append(_tx(i, date(2026, m, day), debit="2500")); i += 1
+        txs.append(_tx(i, date(2026, m, 28), credit="10000")); i += 1
+    score = _score(txs, date(2026, 7, 10))
+    assert score.risk_grade == "A"
+
+
+def test_v2_fresh_unpaid_invoice_does_not_trigger_silence_penalty():
+    # Good history, last payment 70 days ago, but the only open invoice is 5 days old.
+    txs, i = [], 1
+    for m in range(1, 9):
+        txs.append(_tx(i, date(2026, m, 1), debit="5000")); i += 1
+        txs.append(_tx(i, date(2026, m, 20), credit="5000")); i += 1
+    txs.append(_tx(i, date(2026, 10, 24), debit="5000"))
+    score = _score(txs, date(2026, 10, 29))
+    assert _comp(score, "vadesi_gecmis_borc").earned_points == Decimal("25.00")
+    assert _comp(score, "odeme_davranisi").earned_points == Decimal("20.00")
+    assert score.risk_grade == "A"
+
+
+def test_v2_recent_behaviour_outweighs_old_behaviour():
+    # Same invoices; one customer was late long ago and is punctual now, the other the reverse.
+    def build(late_first):
+        txs, i = [], 1
+        for m in range(1, 13):
+            late = (m <= 6) == late_first
+            txs.append(_tx(i, date(2025, m, 1), debit="5000")); i += 1
+            pay_day = 85 if late else 20
+            txs.append(_tx(i, date(2025, m, 1) + timedelta(days=pay_day), credit="5000")); i += 1
+        return txs
+
+    improved = _score(build(late_first=True), date(2026, 4, 1))
+    deteriorated = _score(build(late_first=False), date(2026, 4, 1))
+    assert improved.score_out_of_10 > deteriorated.score_out_of_10
+
+
+def test_v2_few_transactions_cannot_hide_bad_behaviour():
+    # 2 invoices, nothing ever paid, 200 days old: little data but strong negative evidence.
+    txs = [_tx(1, date(2026, 1, 1), debit="5000"), _tx(2, date(2026, 1, 10), debit="5000")]
+    score = _score(txs, date(2026, 7, 20))
+    assert score.risk_grade == "E"
+    assert not any("Veri güveni" in w for w in score.warnings)
+
+
+def test_v2_heavy_overdue_keeps_grade_at_most_d():
+    # Long punctual history, then a large invoice left unpaid 130 days while small ones are paid.
+    txs, i = [], 1
+    for m in range(1, 13):
+        txs.append(_tx(i, date(2025, m, 1), debit="3000")); i += 1
+        txs.append(_tx(i, date(2025, m, 20), credit="3000")); i += 1
+    txs.append(_tx(i, date(2025, 12, 25), debit="20000")); i += 1
+    # small, punctual cash sales that keep payments flowing
+    for m in range(1, 5):
+        txs.append(_tx(i, date(2026, m, 25), credit="1000")); i += 1
+    score = _score(txs, date(2026, 5, 5))
+    # Either the components alone or the 90+ day cap must keep this customer at D or below.
+    assert score.score_out_of_10 <= Decimal("4.99")
+    assert score.risk_grade in ("D", "E")
+
+
+def test_v2_silence_cap_limits_grade_to_e():
+    # Good history, but overdue debt and no payment for 150 days.
+    txs, i = [], 1
+    for m in range(1, 9):
+        txs.append(_tx(i, date(2025, m, 1), debit="1000")); i += 1
+        txs.append(_tx(i, date(2025, m, 15), credit="1000")); i += 1
+    txs.append(_tx(i, date(2025, 9, 1), debit="1000")); i += 1
+    score = _score(txs, date(2026, 1, 12))
+    assert score.score_out_of_10 <= Decimal("2.99")
+    assert score.risk_grade == "E"
