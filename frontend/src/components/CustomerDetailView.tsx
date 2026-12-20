@@ -518,16 +518,16 @@ export function CustomerDetailView({
             </p>
           </div>
 
-          {/* 4. Bırakılan Borç Ortalaması (Ödeme Sonrası Medyan) */}
+          {/* 4. Bırakılan Borç Ortalaması: her ödeme gününden sonra kalan bakiyenin ortalaması (tüm zamanlar) */}
           <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 flex flex-col justify-center tabular-nums">
             <span className="text-[11px] font-medium text-neutral-500">
               Bırakılan Borç Ortalaması
             </span>
             <p className="mt-1 text-xl font-semibold text-neutral-900">
-              {formatMoney(statistics.birakilan_borc_medyani, cur)}
+              {formatMoney(statistics.birakilan_borc_ortalamasi, cur)}
             </p>
             <p className="text-[11px] text-neutral-600 mt-0.5">
-              Ort: <strong>{formatMoney(statistics.birakilan_borc_ortalamasi, cur)}</strong> • Tepe:{' '}
+              Ödemelerden sonra kalan bakiye, tüm zamanlar • Tepe:{' '}
               <strong>{formatMoney(statistics.tepe_borc_bakiyesi, cur)}</strong>
             </p>
           </div>
