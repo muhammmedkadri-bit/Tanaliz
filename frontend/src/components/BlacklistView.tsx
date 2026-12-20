@@ -12,7 +12,6 @@ import type { CustomerSummary } from '../types'
 import {
   formatDateTr,
   formatMoney,
-  getCustomerLaneAndReason,
   gradeBadgeClass,
   isSneakyDebtCustomer,
 } from '../utils/format'
@@ -218,7 +217,6 @@ export function BlacklistView({
               c.net_balance > 0 &&
               c.son_odemeden_gecen_gun !== null &&
               c.son_odemeden_gecen_gun > BLACKLIST_MID_OVERDUE_DAYS
-            const laneInfo = getCustomerLaneAndReason(c)
             return (
               <article
                 key={c.id}
@@ -334,15 +332,6 @@ export function BlacklistView({
                   </div>
                 </div>
 
-                <div className="relative z-10 rounded-lg bg-red-50/70 border border-red-200/80 px-2.5 py-2 text-[10px] leading-relaxed text-neutral-700 space-y-0.5">
-                  <div className="flex items-center gap-1.5 font-bold text-neutral-900">
-                    <span className={`inline-flex rounded border px-1.5 py-0.2 text-[9px] ${laneInfo.laneBadgeClass}`}>
-                      {laneInfo.primaryLane}
-                    </span>
-                    <span className="truncate">{laneInfo.laneReasons[0]}</span>
-                  </div>
-                  <p className="text-neutral-600">{laneInfo.scoreExplanation}</p>
-                </div>
 
                 <div className="relative z-10 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-xs tabular-nums">
                   <span className="text-[11px] font-bold text-neutral-900">

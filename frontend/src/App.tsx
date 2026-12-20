@@ -626,6 +626,7 @@ export function App() {
             selectedCustomerId !== null ? (
             <CustomerDetailView
               customerId={selectedCustomerId}
+              customerSummary={customers.find((c) => c.id === selectedCustomerId)}
               userRole={user.role}
               refreshTrigger={refreshCounter}
               onBack={() =>

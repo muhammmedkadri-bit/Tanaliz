@@ -306,7 +306,7 @@ def build_customer_report_pdf_bytes(
           <div class="kpi-sub">{sub}</div>
         </td>"""
 
-    pay_color = RED if avg_pay is not None and avg_pay > 35 else "#18181b"
+    pay_color = RED if avg_pay is not None and avg_pay > 45 else "#18181b"
     gecen_color = RED if gecen is not None and gecen > 35 and net_bal > 0 else "#18181b"
 
     # Geniş açık bakiye kutusu (son ödemeden geçen süre de içinde)
@@ -351,7 +351,7 @@ def build_customer_report_pdf_bytes(
             "clock",
             "Ortalama Ödeme Günü",
             f'{avg_pay:.1f} <span class="kpi-unit">gün</span>' if avg_pay is not None else "—",
-            "Vade 35 gün" if avg_pay is not None else "Ödeme kaydı yok",
+            "Riskli eşiği 45 gün" if avg_pay is not None else "Ödeme kaydı yok",
             (avg_pay / 90 * 100) if avg_pay is not None else 0,
             value_color=pay_color,
         )

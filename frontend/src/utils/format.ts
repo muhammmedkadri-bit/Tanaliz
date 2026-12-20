@@ -216,12 +216,7 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
     !c.is_archived &&
     c.ortalama_odeme_gunu !== null &&
     c.ortalama_odeme_gunu !== undefined &&
-    c.ortalama_odeme_gunu > 35
-  const isAbDelayWatch =
-    !c.is_archived &&
-    c.score_out_of_10 >= 7 &&
-    c.net_balance > 0 &&
-    c.oldest_open_age_days > 35
+    c.ortalama_odeme_gunu > 45
   const isSneaky = !c.is_archived && isSneakyDebtCustomer(c)
 
   const laneReasons: string[] = []
@@ -236,11 +231,8 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   }
   if (isSlowPay) {
     laneReasons.push(
-      `Ortalama ödeme günü ${c.ortalama_odeme_gunu!.toFixed(1)} gün (>35g) olduğu için Riskli`
+      `Ortalama ödeme günü ${c.ortalama_odeme_gunu!.toFixed(1)} gün (>45g) olduğu için Riskli`
     )
-  }
-  if (isAbDelayWatch && !isDelayed) {
-    laneReasons.push(`Açık faturası ${c.oldest_open_age_days} gün (>35g) beklediği için Riskli Takip`)
   }
   if (isSneaky) {
     laneReasons.push(
@@ -256,7 +248,7 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   } else if (isDelayed) {
     primaryLane = 'Geciken'
     laneBadgeClass = 'bg-orange-100 text-orange-900 border-orange-300'
-  } else if (isLowC || isSlowPay || isAbDelayWatch || isSneaky) {
+  } else if (isLowC || isSlowPay || isSneaky) {
     primaryLane = 'Riskli'
     laneBadgeClass = 'bg-amber-100 text-amber-900 border-amber-300'
   } else if (c.net_balance > 0) {

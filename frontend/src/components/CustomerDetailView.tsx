@@ -28,7 +28,7 @@ import {
 import { Icon3D, gradeTone } from './ui/Icon3D'
 import { api } from '../api'
 import { PdfShareSheet, canShareFiles } from './PdfShareSheet'
-import type { CustomerDetail, UserRole } from '../types'
+import type { CustomerDetail, CustomerSummary, UserRole } from '../types'
 import {
   scoreCardTheme,
   CATEGORY_LABELS,
@@ -39,10 +39,13 @@ import {
   gradeDetailTheme,
   gradeTextColor,
   isSneakyDebtCustomer,
+  getCustomerLaneAndReason,
 } from '../utils/format'
 
 interface CustomerDetailViewProps {
   customerId: number
+  /** Liste özetindeki kayıt: kategori ve not açıklaması için */
+  customerSummary?: CustomerSummary
   userRole: UserRole
   refreshTrigger: number
   onBack: () => void
@@ -52,6 +55,7 @@ interface CustomerDetailViewProps {
 
 export function CustomerDetailView({
   customerId,
+  customerSummary,
   userRole,
   refreshTrigger,
   onBack,
@@ -532,6 +536,32 @@ export function CustomerDetailView({
             </p>
           </div>
         </div>
+
+        {customerSummary &&
+          (() => {
+            const lane = getCustomerLaneAndReason(customerSummary)
+            return (
+              <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${lane.laneBadgeClass}`}
+                  >
+                    {lane.primaryLane}
+                  </span>
+                  <span className="text-[11px] font-medium text-neutral-500">Kategori ve not açıklaması</span>
+                </div>
+                <ul className="space-y-0.5 text-[12.5px] text-neutral-800">
+                  {lane.laneReasons.map((r, i) => (
+                    <li key={i} className="flex gap-1.5">
+                      <span aria-hidden="true" className="text-neutral-400">•</span>
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[12px] text-neutral-600 tabular-nums">{lane.scoreExplanation}</p>
+              </div>
+            )
+          })()}
 
         {score.warnings.length > 0 && (
           <div className="rounded-lg bg-red-50/70 border border-red-200 px-3 py-2 flex flex-wrap gap-x-4 gap-y-1">

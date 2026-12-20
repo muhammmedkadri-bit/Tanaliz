@@ -12,7 +12,6 @@ import type { CustomerSummary } from '../types'
 import {
   formatDateTr,
   formatMoney,
-  getCustomerLaneAndReason,
   gradeBadgeClass,
   isSneakyDebtCustomer,
 } from '../utils/format'
@@ -22,27 +21,18 @@ import {
 } from './BlacklistView'
 
 export const RISKY_MAX_SCORE_EXCLUSIVE = 7
-export const RISKY_PAYMENT_AVG_DAYS = 35
-export const DELAY_WATCH_DAYS = 35
+export const RISKY_PAYMENT_AVG_DAYS = 45
 
 export function isMidRiskScore(c: CustomerSummary): boolean {
   return c.score_out_of_10 >= 5 && c.score_out_of_10 < RISKY_MAX_SCORE_EXCLUSIVE
 }
 
-/** Ortalama ödeme günü (ortalama borç ÷ günlük ortalama ödeme) 35 günü aşanlar. */
+/** Ortalama ödeme günü 45 günü aşanlar. */
 export function isSlowPaymentAvg(c: CustomerSummary): boolean {
   return (
     c.ortalama_odeme_gunu !== null &&
     c.ortalama_odeme_gunu !== undefined &&
     c.ortalama_odeme_gunu > RISKY_PAYMENT_AVG_DAYS
-  )
-}
-
-export function isGoodGradeDelayWatch(c: CustomerSummary): boolean {
-  return (
-    c.score_out_of_10 >= 7 &&
-    c.net_balance > 0 &&
-    c.oldest_open_age_days > DELAY_WATCH_DAYS
   )
 }
 
@@ -56,7 +46,6 @@ export function isRiskyCustomer(c: CustomerSummary): boolean {
   return (
     isMidRiskScore(c) ||
     isSlowPaymentAvg(c) ||
-    isGoodGradeDelayWatch(c) ||
     isSneakyDebtCustomer(c)
   )
 }
@@ -66,7 +55,7 @@ interface RiskyCustomersViewProps {
   onSelectCustomer: (customerId: number) => void
 }
 
-type RiskyFilter = 'ALL' | 'ERIMEYEN' | 'SCORE_6_7' | 'SLOW_PAY' | 'DELAY_WATCH'
+type RiskyFilter = 'ALL' | 'ERIMEYEN' | 'SCORE_6_7' | 'SLOW_PAY'
 type RiskySort = 'score_asc' | 'score_desc' | 'payment_avg_desc' | 'balance_desc' | 'overdue_desc' | 'name_asc'
 
 export function RiskyCustomersView({
@@ -84,7 +73,6 @@ export function RiskyCustomersView({
   const erimeyenCount = riskyAll.filter(isSneakyDebtCustomer).length
   const midScoreCount = riskyAll.filter(isMidRiskScore).length
   const slowPayCount = riskyAll.filter(isSlowPaymentAvg).length
-  const delayWatchCount = riskyAll.filter(isGoodGradeDelayWatch).length
 
   const totalRiskyBalance = riskyAll.reduce(
     (sum, c) => sum + Math.max(0, c.net_balance),
@@ -100,7 +88,6 @@ export function RiskyCustomersView({
       if (reasonFilter === 'ERIMEYEN' && !isSneakyDebtCustomer(c)) return false
       if (reasonFilter === 'SCORE_6_7' && !isMidRiskScore(c)) return false
       if (reasonFilter === 'SLOW_PAY' && !isSlowPaymentAvg(c)) return false
-      if (reasonFilter === 'DELAY_WATCH' && !isGoodGradeDelayWatch(c)) return false
 
       if (cityFilter !== 'ALL') {
         if (cityFilter === 'NONE' && c.city !== null) return false
@@ -149,8 +136,7 @@ export function RiskyCustomersView({
           </div>
           <p className="text-[12.5px] sm:text-[13px] text-neutral-500 mt-0.5 max-w-3xl leading-relaxed">
             Puanı <strong>5,00–6,99</strong> arası olanlar,{' '}
-            <strong>ortalama ödeme günü {RISKY_PAYMENT_AVG_DAYS}+ gün</strong> olanlar, açık
-            faturası <strong>{DELAY_WATCH_DAYS}+ gün</strong> bekleyenler ve{' '}
+            <strong>ortalama ödeme günü {RISKY_PAYMENT_AVG_DAYS} günü aşanlar</strong> ve{' '}
             <strong>Erimeyen Borçlanma</strong> rozetli cariler listelenir. Kara Listedeki (D/E)
             müşteriler yalnızca Kara Liste sayfasında görünür.
           </p>
@@ -193,9 +179,8 @@ export function RiskyCustomersView({
           >
             <option value="ALL">Tüm Riskler ({riskyAll.length})</option>
             <option value="ERIMEYEN">Erimeyen Borçlanma ({erimeyenCount})</option>
-            <option value="DELAY_WATCH">A–B Gecikme Takibi ({delayWatchCount})</option>
             <option value="SCORE_6_7">Puan 5–6,99 ({midScoreCount})</option>
-            <option value="SLOW_PAY">Ödeme Ort. &gt; 35g ({slowPayCount})</option>
+            <option value="SLOW_PAY">Ödeme Ort. &gt; {RISKY_PAYMENT_AVG_DAYS}g ({slowPayCount})</option>
           </select>
 
           <select
@@ -235,7 +220,7 @@ export function RiskyCustomersView({
           <ShieldAlert className="w-8 h-8 text-emerald-600 mx-auto" />
           <h2 className="text-sm font-bold text-neutral-900">Riskli müşteri bulunmuyor</h2>
           <p className="text-xs text-neutral-500">
-            Tüm aktif müşterilerin puanı 7,00 ve üzeri, ödeme ortalaması 35 gün veya altında.
+            Tüm aktif müşterilerin puanı 7,00 ve üzeri, ödeme ortalaması 45 gün veya altında.
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -264,9 +249,7 @@ export function RiskyCustomersView({
               c.son_odemeden_gecen_gun > BLACKLIST_MID_OVERDUE_DAYS
             const midScore = isMidRiskScore(c)
             const slowPay = isSlowPaymentAvg(c)
-            const delayWatch = isGoodGradeDelayWatch(c)
             const isBlk = isBlacklistedCustomer(c)
-            const laneInfo = getCustomerLaneAndReason(c)
 
             return (
               <article
@@ -322,11 +305,6 @@ export function RiskyCustomersView({
                         {c.son_odemeden_gecen_gun}g Ödeme Yok
                       </span>
                     )}
-                    {delayWatch && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                        Açık Borç: {c.oldest_open_age_days}g
-                      </span>
-                    )}
                     {midScore && (
                       <span className="inline-flex items-center rounded-md bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
                         Puan 5–6,99
@@ -334,7 +312,7 @@ export function RiskyCustomersView({
                     )}
                     {slowPay && (
                       <span className="inline-flex items-center rounded-md bg-orange-50 border border-orange-200 px-2 py-0.5 text-[10px] font-bold text-orange-800 tabular-nums">
-                        Ödeme Ort: {c.ortalama_odeme_gunu!.toFixed(1)}g (&gt;35g)
+                        Ödeme Ort: {c.ortalama_odeme_gunu!.toFixed(1)}g (&gt;{RISKY_PAYMENT_AVG_DAYS}g)
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
@@ -409,15 +387,6 @@ export function RiskyCustomersView({
                   </div>
                 </div>
 
-                <div className="relative z-10 rounded-lg bg-neutral-50 border border-neutral-200 px-2.5 py-2 text-[10px] leading-relaxed text-neutral-700 space-y-0.5">
-                  <div className="flex items-center gap-1.5 font-bold text-neutral-900">
-                    <span className={`inline-flex rounded border px-1.5 py-0.2 text-[9px] ${laneInfo.laneBadgeClass}`}>
-                      {laneInfo.primaryLane}
-                    </span>
-                    <span className="truncate">{laneInfo.laneReasons[0]}</span>
-                  </div>
-                  <p className="text-neutral-600">{laneInfo.scoreExplanation}</p>
-                </div>
 
                 <div className="relative z-10 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-xs tabular-nums">
                   <span className="text-[11px] font-bold text-neutral-700">
