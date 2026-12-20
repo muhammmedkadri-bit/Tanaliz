@@ -24,6 +24,10 @@ BAKIYE_TOLERANS = Decimal("1.00")  # 1 TL altı bakiye "kapalı" sayılır
 
 VADE_GUN = 35  # Bu süreyi aşan borçlu müşteri RISKLI
 KARA_LISTE_GUN = 45  # Bu süre ve üzeri KARA_LISTE
+# Ödemesiz gün sayacını yalnızca "anlamlı" ödeme sıfırlar: ödeme anındaki bakiyenin en az
+# %20'si. Daha küçük ödemeler birikir; birikim %20'ye ulaştığı gün sayaç sıfırlanır.
+# Böylece büyük borca sembolik ödeme yaparak Riskli/Kara Liste'den kaçmak mümkün olmaz.
+ANLAMLI_ODEME_ORANI = Decimal("0.20")
 
 
 def _q2(val: Decimal) -> Decimal:
@@ -79,6 +83,8 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
     weighted = ZERO
     borclanma_baslangici: Optional[date] = start if opening > BAKIYE_TOLERANS else None
     son_odeme: Optional[date] = None
+    son_anlamli_odeme: Optional[date] = None
+    birikim = ZERO  # Son anlamlı ödemeden beri biriken küçük ödemeler
     coverage: list[Decimal] = []
     prev_day = start
     for d in sorted(by_day):
@@ -94,11 +100,16 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
             son_odeme = d
             if pre_pay > ZERO:
                 coverage.append(min(Decimal("1"), day_real / pre_pay) * Decimal("100"))
+            birikim += day_real
+            if pre_pay <= BAKIYE_TOLERANS or birikim >= ANLAMLI_ODEME_ORANI * pre_pay:
+                son_anlamli_odeme = d
+                birikim = ZERO
         new_bal = pre_pay - day_credit
         if bal <= BAKIYE_TOLERANS < new_bal:
             borclanma_baslangici = d
         elif new_bal <= BAKIYE_TOLERANS:
             borclanma_baslangici = None
+            birikim = ZERO
         bal = new_bal
         prev_day = d
     # Son olaydan bugüne (bugün dahil)
@@ -120,7 +131,7 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
     if net_bakiye <= BAKIYE_TOLERANS:
         odemesiz_gun = 0
     else:
-        refs = [x for x in (son_odeme, borclanma_baslangici) if x is not None]
+        refs = [x for x in (son_anlamli_odeme, borclanma_baslangici) if x is not None]
         ref = max(refs) if refs else start
         odemesiz_gun = max(0, (as_of_date - ref).days)
 
@@ -140,6 +151,7 @@ def compute_balance_metrics(statement: ParsedStatement, as_of_date: date) -> Bal
         ortalama_tahsil_suresi_gun=dso,
         borc_yuku_ay=borc_yuku,
         son_gercek_odeme_tarihi=son_odeme,
+        son_anlamli_odeme_tarihi=son_anlamli_odeme,
         borclanma_baslangici=borclanma_baslangici,
         odemesiz_borclu_gun=odemesiz_gun,
         odeme_gucu_orani=odeme_gucu,

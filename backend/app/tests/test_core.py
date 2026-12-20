@@ -555,13 +555,42 @@ def test_v3_new_debt_after_closed_balance_counts_from_debt_start():
 
 
 def test_v3_growing_balance_is_penalized_even_with_recent_payments():
-    # Pays small amounts every 2 weeks (never late by the day rule) while debt piles up.
+    # Pays small amounts every 2 weeks while debt piles up: the payments shrink below 20% of
+    # the balance, so they stop resetting the counter and the customer ends up blacklisted.
     txs, i = [], 1
     for k in range(12):
         d = date(2026, 1, 1) + timedelta(days=14 * k)
         txs.append(_tx(i, d, debit="20000")); i += 1
         txs.append(_tx(i, d + timedelta(days=7), credit="4000")); i += 1
     score = _score(txs, date(2026, 6, 25))
-    assert score.bakiye_metrikleri.gecikme_durumu == "NORMAL"
-    assert score.risk_grade in ("C", "D", "E")
+    assert score.bakiye_metrikleri.gecikme_durumu == "KARA_LISTE"
+    assert score.risk_grade in ("D", "E")
     assert any("Sinsi borçlanma" in w for w in score.warnings)
+
+
+def test_v3_token_payment_does_not_reset_unpaid_days():
+    # 200k debt; a 100 TL payment every 20 days must not keep the customer "on time".
+    txs = [_tx(1, date(2026, 1, 1), debit="200000"), _tx(2, date(2026, 1, 20), credit="50000")]
+    i = 3
+    for k in range(1, 5):
+        txs.append(_tx(i, date(2026, 1, 20) + timedelta(days=20 * k), credit="100")); i += 1
+    score = _score(txs, date(2026, 1, 20) + timedelta(days=90))
+    m = score.bakiye_metrikleri
+    assert m.son_gercek_odeme_tarihi == date(2026, 1, 20) + timedelta(days=80)
+    assert m.son_anlamli_odeme_tarihi == date(2026, 1, 20)
+    assert m.odemesiz_borclu_gun == 90
+    assert m.gecikme_durumu == "KARA_LISTE"
+    assert any("Sembolik ödeme" in w for w in score.warnings)
+
+
+def test_v3_small_payments_add_up_to_a_meaningful_payment():
+    # Two 12% payments: neither alone reaches 20% of the balance, together they do.
+    txs = [
+        _tx(1, date(2026, 3, 1), debit="10000"),
+        _tx(2, date(2026, 3, 20), credit="1200"),
+        _tx(3, date(2026, 4, 10), credit="1100"),
+    ]
+    m = _score(txs, date(2026, 4, 20)).bakiye_metrikleri
+    assert m.son_anlamli_odeme_tarihi == date(2026, 4, 10)
+    assert m.odemesiz_borclu_gun == 10
+    assert m.gecikme_durumu == "NORMAL"

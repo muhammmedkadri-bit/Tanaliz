@@ -117,6 +117,9 @@ def _format_summary_dict(
         "son_gercek_odeme_tarihi": (
             m.son_gercek_odeme_tarihi.isoformat() if m and m.son_gercek_odeme_tarihi else None
         ),
+        "son_anlamli_odeme_tarihi": (
+            m.son_anlamli_odeme_tarihi.isoformat() if m and m.son_anlamli_odeme_tarihi else None
+        ),
         "score_out_of_10": float(score.score_out_of_10),
         "risk_grade": score.risk_grade,
         "data_confidence": score.data_confidence,

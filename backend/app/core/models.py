@@ -170,6 +170,7 @@ class BalanceMetrics(BaseModel):
     ortalama_tahsil_suresi_gun: Optional[Decimal] = None  # ortalama_bakiye / gunluk_ortalama_satis (DSO)
     borc_yuku_ay: Optional[Decimal] = None  # net_bakiye / monthly average sales
     son_gercek_odeme_tarihi: Optional[date] = None
+    son_anlamli_odeme_tarihi: Optional[date] = None  # Last payment >= 20% of balance (or cumulative)
     borclanma_baslangici: Optional[date] = None  # Day the balance last turned from <=0 to >0
     odemesiz_borclu_gun: int = 0  # Days in debt without a real payment (0 when balance <= 0)
     odeme_gucu_orani: Optional[Decimal] = None  # Avg share of balance each real payment closes (%)

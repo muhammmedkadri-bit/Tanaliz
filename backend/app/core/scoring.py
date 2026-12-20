@@ -100,7 +100,17 @@ def compute_customer_score(
     else:
         gun_factor = _piecewise_linear(float(gun), ODEMESIZ_GUN_EGRISI)
         son = m.son_gercek_odeme_tarihi.strftime("%d.%m.%Y") if m.son_gercek_odeme_tarihi else "hiç"
-        gun_expl = f"Borçluyken {gun} gündür ödeme yok (son gerçek ödeme: {son})."
+        gun_expl = f"Borçluyken {gun} gündür anlamlı ödeme yok (son ödeme: {son})."
+        if (
+            m.son_gercek_odeme_tarihi is not None
+            and m.son_gercek_odeme_tarihi != m.son_anlamli_odeme_tarihi
+            and (m.borclanma_baslangici is None or m.son_gercek_odeme_tarihi > m.borclanma_baslangici)
+        ):
+            gun_expl += " Sonraki küçük ödemeler bakiyenin %20'sine ulaşmadığı için sayacı sıfırlamadı."
+            warnings.append(
+                f"Sembolik ödeme: {son} tarihli ödeme(ler) bakiyenin %20'sinin altında kaldığı için "
+                "ödemesiz gün sayacı sıfırlanmadı."
+            )
     gun_pts = _d(30.0 * gun_factor)
 
     # C. Borç yükü (20)

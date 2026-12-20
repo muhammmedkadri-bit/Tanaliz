@@ -230,6 +230,17 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
   if (isLowC && !isVadeAsimi) {
     laneReasons.push(`Puanı ${c.score_out_of_10.toFixed(2)} (5,00–6,99) olduğu için Riskli`)
   }
+  if (
+    !c.is_archived &&
+    c.net_balance > 0 &&
+    c.son_gercek_odeme_tarihi !== null &&
+    c.son_gercek_odeme_tarihi !== c.son_anlamli_odeme_tarihi &&
+    gun > 0
+  ) {
+    laneReasons.push(
+      `Son ödeme (${formatDateTr(c.son_gercek_odeme_tarihi)}) bakiyenin %20'sinin altında; ödemesiz gün sayacını sıfırlamadı`
+    )
+  }
   if (isSneaky) {
     laneReasons.push(
       `Ödeme gücü %${c.ortalama_odeme_bakiye_orani!.toFixed(1)} (<%30) — Erimeyen Borçlanma`

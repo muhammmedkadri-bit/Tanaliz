@@ -27,6 +27,7 @@ Puan, faturaları ödemelerle eşleştiren FIFO yerine **cari hesabın tüm zama
 **Vade kuralı (herkes için 35 gün):**
 - Borçluyken **35 günü aşan** ödemesizlik → **Riskli**, puan en fazla **6,99**.
 - **45 gün ve üzeri** → **Kara Liste**, puan en fazla **4,99**; tavan 90 günde 2,99'a, 180 günde 0,99'a iner.
+- Sayacı yalnızca **anlamlı ödeme** sıfırlar: ödeme anındaki bakiyenin en az **%20**'si. Daha küçük ödemeler birikir ve toplamı %20'ye ulaştığı gün sayılır; büyük borca sembolik ödeme yaparak kategoriden kaçılamaz.
 
 Az hareketli müşteri cezalandırılmaz: bir alış ve zamanında bir ödeme 10 puan alabilir.
 

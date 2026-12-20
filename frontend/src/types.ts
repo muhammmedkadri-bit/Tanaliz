@@ -50,6 +50,7 @@ export interface CustomerSummary {
   borc_yuku_ay: number | null
   odeme_gucu_orani: number | null
   son_gercek_odeme_tarihi: string | null
+  son_anlamli_odeme_tarihi: string | null
   score_out_of_10: number
   risk_grade: 'A' | 'B' | 'C' | 'D' | 'E'
   data_confidence: 'YETERSIZ' | 'ORTA' | 'YUKSEK'
@@ -111,6 +112,7 @@ export interface BalanceMetrics {
   ortalama_tahsil_suresi_gun: string | null
   borc_yuku_ay: string | null
   son_gercek_odeme_tarihi: string | null
+  son_anlamli_odeme_tarihi: string | null
   borclanma_baslangici: string | null
   odemesiz_borclu_gun: number
   odeme_gucu_orani: string | null
