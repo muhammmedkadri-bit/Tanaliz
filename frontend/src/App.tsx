@@ -35,7 +35,7 @@ import { RiskyCustomersView, isRiskyCustomer } from './components/RiskyCustomers
 import { UploadDialog } from './components/UploadDialog'
 import { UsersView } from './components/UsersModal'
 import logoUrl from './assets/tantex-logo.png'
-import { Icon3D, PageHeader, StatCard, type IconTone } from './components/ui/Icon3D'
+import { Icon3D, PageHeader, StatCard, gradeTone, type IconTone } from './components/ui/Icon3D'
 import type { CustomerSummary, DashboardSummary, User } from './types'
 import {
   formatDateTr,
@@ -1135,7 +1135,7 @@ export function App() {
                                 }`}
                               />
                             )}
-                            <Icon3D icon={Building2} tone="brand" size="md" />
+                            <Icon3D icon={Building2} tone={gradeTone(c.risk_grade)} size="md" />
                             <div className="min-w-0 flex-1">
                               <button
                                 type="button"

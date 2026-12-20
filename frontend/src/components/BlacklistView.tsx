@@ -7,7 +7,7 @@ import {
   MapPin,
   Search,
 } from 'lucide-react'
-import { Icon3D } from './ui/Icon3D'
+import { Icon3D, gradeTone } from './ui/Icon3D'
 import type { CustomerSummary } from '../types'
 import {
   formatDateTr,
@@ -223,17 +223,17 @@ export function BlacklistView({
               <article
                 key={c.id}
                 onClick={() => onSelectCustomer(c.id)}
-                className="group relative overflow-hidden rounded-xl border-2 border-brand-600/70 bg-white hover:border-brand-600 p-5 text-left shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer"
+                className="group relative overflow-hidden rounded-xl border-2 border-neutral-900 bg-white hover:border-black p-5 text-left shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer"
               >
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-[3px] opacity-80 bg-brand-600"
+                  className="absolute inset-x-0 top-0 h-[3px] bg-neutral-900"
                 />
 
                 <div className="relative z-10 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-3 min-w-0">
-<Icon3D icon={Building2} tone="brand" size="md" />
+<Icon3D icon={Building2} tone={gradeTone(c.risk_grade)} size="md" />
 <h2 className="text-[14px] font-semibold text-neutral-900 group-hover:text-brand-700 transition-colors line-clamp-2 leading-snug pt-0.5">
                       {c.name}
                     </h2>

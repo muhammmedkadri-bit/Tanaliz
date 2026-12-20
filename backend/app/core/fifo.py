@@ -416,15 +416,21 @@ def compute_statement_statistics(
         ortalama_borc = ZERO
         total_span_days = 0
 
-    # Ortalama ödeme günü: ortalama borç, müşterinin ortalama ödeme hızıyla kaç günde eriyor?
-    # (zaman ağırlıklı ortalama bakiye ÷ günlük ortalama gerçek ödeme). Ödemelerin ne sıklıkla
-    # geldiğinden bağımsızdır: seyrek alış yapıp bir haftada ödeyen müşteri ~7 gün görünür.
-    gercek_odeme_toplami = sum((t.credit for t in ordered_txs if _is_real_payment(t)), ZERO)
-    if gercek_odeme_toplami > ZERO and total_span_days > 0:
-        gunluk_odeme = gercek_odeme_toplami / Decimal(total_span_days)
-        ortalama_odeme_gunu: Optional[Decimal] = _q2(ortalama_borc / gunluk_odeme)
-    elif ortalama_borc == ZERO:
-        ortalama_odeme_gunu = ZERO if end_of_day_balances else None
+    # Ortalama ödeme günü: her satış lirasının ödenmesi kaç gün sürdü? (tutar ağırlıklı)
+    # Ödenen kısım alıştan ödemeye geçen günle, hâlâ açık kısım bugünkü yaşıyla sayılır.
+    # Örn. 21.10'da 175.025 ₺ alış, 15.12'de 30.000 ₺ ödeme, bugün 20.12:
+    # (30.000 × 55 + 145.025 × 60) ÷ 175.025 ≈ 59,1 gün.
+    if ordered_txs or statement.reconciliation.opening_balance:
+        _fifo = compute_fifo_analysis(
+            statement.transactions,
+            as_of_date=as_of_date,
+            opening_balance=statement.reconciliation.opening_balance,
+            opening_date=statement.period_start,
+        )
+        _tracked = _fifo.closed_debt_amount + _fifo.open_debt_amount
+        ortalama_odeme_gunu: Optional[Decimal] = (
+            _fifo.blended_debt_days if _tracked > ZERO else None
+        )
     else:
         ortalama_odeme_gunu = None
 

@@ -7,7 +7,7 @@ import {
   MapPin,
   Search,
 } from 'lucide-react'
-import { Icon3D } from './ui/Icon3D'
+import { Icon3D, gradeTone } from './ui/Icon3D'
 import type { CustomerSummary } from '../types'
 import {
   formatDateTr,
@@ -259,7 +259,7 @@ export function DelayedCustomersView({
                 <div className="relative z-10 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-3 min-w-0">
-<Icon3D icon={Building2} tone="brand" size="md" />
+<Icon3D icon={Building2} tone={gradeTone(c.risk_grade)} size="md" />
 <h2 className="text-[14px] font-semibold text-neutral-900 group-hover:text-brand-700 transition-colors line-clamp-2 leading-snug pt-0.5">
                       {c.name}
                     </h2>

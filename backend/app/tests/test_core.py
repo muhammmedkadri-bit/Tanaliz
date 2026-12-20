@@ -492,3 +492,25 @@ def test_average_payment_day_measures_time_to_pay_not_payment_frequency():
     stats = compute_statement_statistics(st, as_of_date=date(2026, 12, 21))
     assert stats.ortalama_odeme_sikligi_gun == Decimal("46.00")  # frequency (old, misleading)
     assert stats.ortalama_odeme_gunu == Decimal("7.00")  # actual average days to pay
+
+
+def test_ortalama_odeme_gunu_counts_open_balance_at_its_age():
+    """21.10 alış 175.025, 15.12 ödeme 30.000, bugün 20.12 → ≈59,1 gün (349,9 değil)."""
+    txs = [
+        ParsedTransaction(
+            line_index=1, page_number=1, tx_date=date(2026, 10, 21), title="Satış Faturası",
+            raw_description="", category=TransactionCategory.SATIS_FATURASI,
+            debit=Decimal("175025"), credit=Decimal("0"), running_balance=Decimal("175025"),
+        ),
+        ParsedTransaction(
+            line_index=2, page_number=1, tx_date=date(2026, 12, 15), title="Müşteriden Tahsilat",
+            raw_description="", category=TransactionCategory.TAHSILAT,
+            debit=Decimal("0"), credit=Decimal("30000"), running_balance=Decimal("145025"),
+        ),
+    ]
+    st = ParsedStatement(
+        customer_name="Nesa", page_count=1, source_hash="nesa", transactions=txs,
+        reconciliation=ReconciliationReport(passed=True),
+    )
+    stats = compute_statement_statistics(st, as_of_date=date(2026, 12, 20))
+    assert stats.ortalama_odeme_gunu == Decimal("59.14")

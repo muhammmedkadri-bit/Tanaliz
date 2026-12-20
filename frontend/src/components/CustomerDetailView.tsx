@@ -25,7 +25,7 @@ import {
   Hourglass,
   ListOrdered,
 } from 'lucide-react'
-import { Icon3D } from './ui/Icon3D'
+import { Icon3D, gradeTone } from './ui/Icon3D'
 import { api } from '../api'
 import type { CustomerDetail, UserRole } from '../types'
 import {
@@ -320,12 +320,24 @@ export function CustomerDetailView({
         <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 opacity-80 ${scoreCardTheme(score.risk_grade).topBar}`} />
         <div className="flex flex-col gap-4">
           <div className="flex items-start gap-4 min-w-0 flex-1">
-          <Icon3D icon={Building2} tone="brand" size="xl" className="hidden sm:inline-flex" />
+          <Icon3D icon={Building2} tone={gradeTone(score.risk_grade)} size="xl" className="hidden sm:inline-flex" />
           <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-[19px] sm:text-[22px] leading-snug font-semibold tracking-tight text-neutral-900 break-words">
                 {customer.name}
               </h1>
+
+              {isSneakyDebtCustomer({
+                net_balance: fifo.net_balance,
+                ortalama_odeme_bakiye_orani:
+                  statistics.ortalama_odeme_bakiye_orani !== null
+                    ? Number(statistics.ortalama_odeme_bakiye_orani)
+                    : null,
+              }) && (
+                <span className="inline-flex items-center rounded-full bg-rose-50 ring-1 ring-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700">
+                  Erimeyen Borçlanma
+                </span>
+              )}
 
               {/* City dropdown placed directly to the right of customer name */}
               <div className="inline-flex items-center">
@@ -445,17 +457,6 @@ export function CustomerDetailView({
                 </span>
                 <span className="text-sm font-bold text-neutral-400">/ 10</span>
               </div>
-              {isSneakyDebtCustomer({
-                net_balance: fifo.net_balance,
-                ortalama_odeme_bakiye_orani:
-                  statistics.ortalama_odeme_bakiye_orani !== null
-                    ? Number(statistics.ortalama_odeme_bakiye_orani)
-                    : null,
-              }) && (
-                <span className="mt-1.5 inline-flex items-center rounded-full bg-rose-50 ring-1 ring-rose-200 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                  Erimeyen Borçlanma
-                </span>
-              )}
             </div>
             <span
               className={`text-4xl font-semibold tracking-tight select-none ${gradeTextColor(
