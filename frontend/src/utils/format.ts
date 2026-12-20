@@ -273,3 +273,26 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
     scoreExplanation,
   }
 }
+
+/**
+ * Arama için metni sadeleştirir: Türkçe büyük/küçük harf kurallarına uyar ve
+ * ı/i, ğ/g, ü/u, ş/s, ö/o, ç/c farkını yok sayar ("igdir" → "IĞDIR" bulur).
+ */
+export function normalizeForSearch(text: string | null | undefined): string {
+  return (text ?? '')
+    .toLocaleLowerCase('tr')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** Aranan her kelime alanlardan birinde (ya da birleşiminde) geçiyorsa eşleşir. */
+export function matchesSearch(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const q = normalizeForSearch(query)
+  if (!q) return true
+  const haystack = normalizeForSearch(fields.filter(Boolean).join(' '))
+  const compact = haystack.replace(/ /g, '')
+  return q.split(' ').every((token) => haystack.includes(token) || compact.includes(token))
+}

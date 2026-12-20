@@ -40,6 +40,7 @@ import {
   gradeTextColor,
   isSneakyDebtCustomer,
   getCustomerLaneAndReason,
+  matchesSearch,
 } from '../utils/format'
 
 interface CustomerDetailViewProps {
@@ -235,12 +236,7 @@ export function CustomerDetailView({
   const filteredTxs = [...transactions]
     .filter((t) => {
       if (txCategory !== 'ALL' && t.category !== txCategory) return false
-      if (txSearch.trim() !== '') {
-        const q = txSearch.toLowerCase()
-        const matchTitle = t.title.toLowerCase().includes(q)
-        const matchInv = (t.invoice_no ?? '').toLowerCase().includes(q)
-        if (!matchTitle && !matchInv) return false
-      }
+      if (!matchesSearch(txSearch, t.title, t.invoice_no, ...t.items_text)) return false
       return true
     })
     .sort((a, b) => b.tx_date.localeCompare(a.tx_date) || b.line_index - a.line_index)

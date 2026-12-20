@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { ArrowRight, MapPin, Search } from 'lucide-react'
 import type { CityAverage } from '../types'
-import { formatMoney } from '../utils/format'
+import { formatMoney,
+  matchesSearch,
+} from '../utils/format'
 import { Icon3D, PageHeader } from './ui/Icon3D'
 import { CityLandmarkWatermark, getCityLandmarkName } from './CityLandmarkWatermark'
 
@@ -41,16 +43,7 @@ export function CityAveragesView({
       if (perfFilter === 'RISK' && ca.avg_score_out_of_10 >= 5.0) return false
       if (perfFilter === 'HAS_RECEIVABLE' && ca.total_open_receivable <= 0) return false
 
-      if (searchQuery.trim() !== '') {
-        const q = searchQuery.trim().toLocaleLowerCase('tr')
-        const landmark = getCityLandmarkName(ca.city).toLocaleLowerCase('tr')
-        if (
-          !ca.city.toLocaleLowerCase('tr').includes(q) &&
-          !landmark.includes(q)
-        ) {
-          return false
-        }
-      }
+      if (!matchesSearch(searchQuery, ca.city, getCityLandmarkName(ca.city))) return false
       return true
     })
     .sort((a, b) => {

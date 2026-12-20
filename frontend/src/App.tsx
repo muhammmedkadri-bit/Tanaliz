@@ -45,6 +45,7 @@ import {
   limitStatusBadge,
   roleLabel,
   scoreCardTheme,
+  matchesSearch,
 } from './utils/format'
 
 type NavSection = 'home' | 'customers' | 'delayed' | 'risky' | 'blacklist' | 'cities' | 'users'
@@ -246,13 +247,7 @@ export function App() {
         if (cityFilter === 'NONE' && c.city !== null) return false
         if (cityFilter !== 'NONE' && c.city !== cityFilter) return false
       }
-      if (searchQuery.trim() !== '') {
-        const q = searchQuery.toLowerCase()
-        const matchName = c.name.toLowerCase().includes(q)
-        const matchVkn = (c.vkn ?? '').toLowerCase().includes(q)
-        const matchCity = (c.city ?? '').toLowerCase().includes(q)
-        if (!matchName && !matchVkn && !matchCity) return false
-      }
+      if (!matchesSearch(searchQuery, c.name, c.vkn, c.city, c.address)) return false
       return true
     })
     .sort((a, b) => {

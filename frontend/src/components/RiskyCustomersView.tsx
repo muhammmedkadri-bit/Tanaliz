@@ -14,6 +14,7 @@ import {
   formatMoney,
   gradeBadgeClass,
   isSneakyDebtCustomer,
+  matchesSearch,
 } from '../utils/format'
 import {
   BLACKLIST_MID_OVERDUE_DAYS,
@@ -94,13 +95,7 @@ export function RiskyCustomersView({
         if (cityFilter !== 'NONE' && c.city !== cityFilter) return false
       }
 
-      if (searchQuery.trim() !== '') {
-        const q = searchQuery.toLocaleLowerCase('tr')
-        const matchName = c.name.toLocaleLowerCase('tr').includes(q)
-        const matchCity = (c.city ?? '').toLocaleLowerCase('tr').includes(q)
-        const matchVkn = (c.vkn ?? '').toLocaleLowerCase('tr').includes(q)
-        if (!matchName && !matchCity && !matchVkn) return false
-      }
+      if (!matchesSearch(searchQuery, c.name, c.vkn, c.city, c.address)) return false
       return true
     })
     .sort((a, b) => {
