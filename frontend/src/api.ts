@@ -3,7 +3,6 @@ import type {
   CustomerSummary,
   DashboardSummary,
   ParasutStatus,
-  UploadResponse,
   User,
   UserRole,
 } from './types'
@@ -134,22 +133,6 @@ export const api = {
     ),
   deleteCustomer: (id: number) =>
     request<void>(`/api/customers/${id}`, { method: 'DELETE' }),
-  deleteUpload: (uploadId: number) =>
-    request<void>(`/api/statements/uploads/${uploadId}`, { method: 'DELETE' }),
-  uploadStatements: (files: File[], customerId?: number, signal?: AbortSignal) => {
-    const formData = new FormData()
-    for (const file of files) {
-      formData.append('files', file)
-    }
-    if (customerId !== undefined) {
-      formData.append('customer_id', String(customerId))
-    }
-    return request<UploadResponse>('/api/statements/upload', {
-      method: 'POST',
-      body: formData,
-      signal,
-    })
-  },
   downloadCustomerExcel: async (id: number, customerName: string) => {
     const token = getStoredToken()
     const res = await fetch(`/api/customers/${id}/export.xlsx`, {

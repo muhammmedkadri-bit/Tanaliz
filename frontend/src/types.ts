@@ -228,34 +228,6 @@ export interface CustomerDetail {
   }[]
 }
 
-export interface UploadResultItem {
-  filename: string
-  status: 'ok' | 'error'
-  upload_id?: number
-  customer_id?: number
-  customer_name?: string
-  is_new_customer?: boolean
-  new_tx_added?: number
-  duplicate_tx_skipped?: number
-  score_out_of_10?: number
-  risk_grade?: string
-  net_balance?: number
-  warnings?: string[]
-  error?: string
-  code?: string
-  details?: {
-    row_mismatches?: string[]
-    summary_mismatches?: string[]
-  }
-}
-
-export interface UploadResponse {
-  total_files: number
-  success_count: number
-  error_count: number
-  results: UploadResultItem[]
-}
-
 export interface ParasutStatus {
   configured: boolean
   connected: boolean
@@ -277,6 +249,7 @@ export interface ParasutStatus {
     tx_added?: number
     full_refetches?: number
     contacts_not_customer?: number
+    balance_adjustments?: string[]
     balance_mismatches?: string[]
     requests_used?: number
     stopped_reason?: string | null

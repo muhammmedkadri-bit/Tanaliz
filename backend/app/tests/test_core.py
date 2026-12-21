@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
-from pathlib import Path
 
 from app.core.fifo import compute_fifo_analysis, compute_statement_statistics
 from app.core.models import (
@@ -11,123 +10,9 @@ from app.core.models import (
     ReconciliationReport,
     TransactionCategory,
 )
-from app.core.parser import (
-    is_placeholder_vkn,
-    parse_parasut_pdf_file,
-    _reconcile_transactions,
-)
+from app.core.vkn import is_placeholder_vkn
 from app.core.scoring import compute_customer_score
 
-ROOT_DIR = Path(__file__).resolve().parents[3]
-MERT_PDF = ROOT_DIR / "16-12-Mert Oto ci-Ekstre.pdf"
-ELEKTRA_PDF = ROOT_DIR / "16-12-ELEKTRA 21 -Ekstre.pdf"
-TATAR_PDF = ROOT_DIR / "16-12-TATAR OTO A-Ekstre.pdf"
-
-
-def test_parse_and_reconcile_mert_oto():
-    st = parse_parasut_pdf_file(MERT_PDF)
-    assert st.customer_name == "Mert Oto cizre"
-    assert st.customer_vkn is None
-    assert st.page_count == 1
-    assert len(st.transactions) == 8
-    assert st.reconciliation.passed is True
-    assert st.reconciliation.computed_total_debit == Decimal("11850.00")
-    assert st.reconciliation.computed_total_credit == Decimal("7150.00")
-    assert st.reconciliation.computed_closing_balance == Decimal("4700.00")
-
-    as_of = st.prepared_date or date(2026, 12, 16)
-    fifo = compute_fifo_analysis(st.transactions, as_of_date=as_of)
-    stats = compute_statement_statistics(st, as_of_date=as_of)
-    assert stats.satis_faturasi_tutari == Decimal("9600.00")
-    assert stats.odeme_aktarim_tutari == Decimal("2250.00")
-    assert stats.tahsilat_tutari == Decimal("6400.00")
-    assert stats.alis_iade_fis_tutari == Decimal("750.00")
-    assert stats.toplam_odenen == Decimal("7150.00")
-    assert stats.son_satis_tarihi == date(2025, 11, 6)
-    assert stats.son_odeme_tarihi == date(2024, 9, 30)
-    assert stats.son_odemeden_gecen_gun == 807
-    assert fifo.open_debt_amount == Decimal("4700.00")
-    assert len(fifo.open_lots) == 2
-
-    score = compute_customer_score(st, fifo, stats)
-    assert score.risk_grade == "E"
-    assert score.score_out_of_10 < Decimal("4.00")
-
-
-def test_parse_and_reconcile_elektra_21():
-    st = parse_parasut_pdf_file(ELEKTRA_PDF)
-    assert st.customer_name == "ELEKTRA 21 DİYARBAKIR 4. SANAYİ"
-    assert st.customer_vkn is None  # 11111111111 is a placeholder VKN
-    assert is_placeholder_vkn("11111111111") is True
-    assert is_placeholder_vkn("12789073052") is False
-    assert st.page_count == 10
-    assert len(st.transactions) == 85
-    assert st.reconciliation.passed is True
-    assert st.reconciliation.computed_total_debit == Decimal("825915.00")
-    assert st.reconciliation.computed_total_credit == Decimal("621560.00")
-    assert st.reconciliation.computed_closing_balance == Decimal("204355.00")
-
-    as_of = st.prepared_date or date(2026, 12, 16)
-    fifo = compute_fifo_analysis(st.transactions, as_of_date=as_of)
-    stats = compute_statement_statistics(st, as_of_date=as_of)
-    assert stats.satis_faturasi_tutari == Decimal("822745.00")
-    assert stats.odeme_aktarim_tutari == Decimal("3170.00")
-    assert stats.tahsilat_tutari == Decimal("620450.00")
-    assert stats.iskonto_tutari == Decimal("1110.00")
-    assert fifo.open_debt_amount == Decimal("204355.00")
-
-    # Test with and without credit limits
-    score_no_limit = compute_customer_score(st, fifo, stats, credit_limit=None)
-    assert score_no_limit.credit_limit_status == "TANIMSIZ"
-    assert score_no_limit.risk_grade == "B"
-
-    score_warning = compute_customer_score(
-        st, fifo, stats, credit_limit=Decimal("250000.00")
-    )
-    assert score_warning.credit_limit_status == "UYARI"
-
-    score_exceeded = compute_customer_score(
-        st, fifo, stats, credit_limit=Decimal("180000.00")
-    )
-    assert score_exceeded.credit_limit_status == "ASILDI"
-    # Credit limit is tracked operationally and does not alter the 10-point score
-    assert score_exceeded.score_out_of_10 == score_no_limit.score_out_of_10
-
-
-def test_reconciliation_catches_row_mismatch():
-    txs = [
-        ParsedTransaction(
-            line_index=1,
-            page_number=1,
-            tx_date=date(2026, 1, 10),
-            title="Satış Faturası",
-            raw_description="Satış Faturası",
-            category=TransactionCategory.SATIS_FATURASI,
-            debit=Decimal("1000.00"),
-            credit=Decimal("0.00"),
-            running_balance=Decimal("1000.00"),
-        ),
-        ParsedTransaction(
-            line_index=2,
-            page_number=1,
-            tx_date=date(2026, 1, 15),
-            title="Müşteriden Tahsilat",
-            raw_description="Müşteriden Tahsilat",
-            category=TransactionCategory.TAHSILAT,
-            debit=Decimal("0.00"),
-            credit=Decimal("400.00"),
-            # Wrong running balance (should be 600.00)
-            running_balance=Decimal("500.00"),
-        ),
-    ]
-    report = _reconcile_transactions(
-        txs,
-        pdf_total_debit=Decimal("1000.00"),
-        pdf_total_credit=Decimal("400.00"),
-        pdf_closing_balance=Decimal("500.00"),
-    )
-    assert report.passed is False
-    assert len(report.row_mismatches) == 1
 
 
 def test_fifo_advance_credit_and_stale_debt_trap():
@@ -219,31 +104,6 @@ def test_fifo_advance_credit_and_stale_debt_trap():
     stats_trap = compute_statement_statistics(dummy_st, as_of_date=as_of)
     score_trap = compute_customer_score(dummy_st, fifo_trap, stats_trap)
     assert score_trap.score_out_of_10 < Decimal("3.00")
-
-
-def test_parse_and_reconcile_tatar_oto_with_negative_balances():
-    st = parse_parasut_pdf_file(TATAR_PDF)
-    assert st.customer_name == "TATAR OTO AKSESUAR ŞIRNAK"
-    assert st.customer_vkn == "12789073052"
-    assert st.page_count == 10
-    assert len(st.transactions) == 117
-    assert st.reconciliation.passed is True
-    assert st.reconciliation.computed_total_debit == Decimal("451288.00")
-    assert st.reconciliation.computed_total_credit == Decimal("435038.00")
-    assert st.reconciliation.computed_closing_balance == Decimal("16250.00")
-    assert any(t.running_balance < Decimal("0.00") for t in st.transactions)
-
-    as_of = st.prepared_date or date(2026, 12, 16)
-    fifo = compute_fifo_analysis(st.transactions, as_of_date=as_of)
-    stats = compute_statement_statistics(st, as_of_date=as_of)
-    assert stats.alis_iade_fis_tutari == Decimal("43425.00")
-    assert stats.alis_iade_fis_adedi == 4
-    assert fifo.open_debt_amount == Decimal("16250.00")
-    assert fifo.unapplied_credit == Decimal("0.00")
-
-    score = compute_customer_score(st, fifo, stats)
-    assert score.risk_grade == "B"
-    assert score.score_out_of_10 > Decimal("7.50")
 
 
 def test_closing_negative_balance_advance_credit():
@@ -514,3 +374,8 @@ def test_ortalama_odeme_gunu_counts_open_balance_at_its_age():
     )
     stats = compute_statement_statistics(st, as_of_date=date(2026, 12, 20))
     assert stats.ortalama_odeme_gunu == Decimal("59.14")
+
+
+def test_placeholder_vkn_detection():
+    assert is_placeholder_vkn("11111111111") is True
+    assert is_placeholder_vkn("12789073052") is False

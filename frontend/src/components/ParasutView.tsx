@@ -193,6 +193,18 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
                   {status.sync_message}
                 </p>
               )}
+              {result.balance_adjustments && result.balance_adjustments.length > 0 && (
+                <details className="text-[12px]">
+                  <summary className="cursor-pointer text-neutral-600 font-medium">
+                    {result.balance_adjustments.length} caride bakiye Paraşüt&apos;e eşitlendi
+                  </summary>
+                  <ul className="mt-1 list-disc pl-5 space-y-0.5">
+                    {result.balance_adjustments.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {result.balance_mismatches && result.balance_mismatches.length > 0 && (
                 <details className="text-[12px]">
                   <summary className="cursor-pointer text-amber-700 font-medium">
@@ -264,7 +276,8 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
         <p className="font-semibold text-neutral-800">Nasıl çalışır?</p>
         <p>• Cari listesi 25'erli sayfalarla alınır; bakiyesi değişmeyen cari için ekstre isteği atılmaz.</p>
         <p>• Bakiyesi değişen caride sadece yeni hareketler okunur (genelde tek istek). Tutarsızlık olursa o carinin ekstresi baştan çekilir.</p>
-        <p>• Paraşüt'e bağlanan bir müşterinin PDF'ten gelen hareketleri Paraşüt verisiyle değiştirilir; o müşteriye artık PDF yüklenmez.</p>
+        <p>• Hareketlerden çıkan bakiye Paraşüt'teki cari bakiyesini tutmazsa Paraşüt esas alınır; fark müşterinin ekstresinde tek bir “Paraşüt Bakiye Eşitlemesi” satırı olarak görünür.</p>
+        <p>• Satış faturası olmayan cariler (pazaryeri, banka vb.) müşteri olarak alınmaz.</p>
       </div>
     </div>
   )

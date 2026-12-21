@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app import config
 from app.core.models import TransactionCategory
-from app.core.parser import is_placeholder_vkn
+from app.core.vkn import is_placeholder_vkn
 from app.db.models import (
     Customer,
     LedgerTransaction,
@@ -153,6 +153,7 @@ class SyncResult:
     tx_added: int = 0
     full_refetches: int = 0
     contacts_not_customer: int = 0
+    balance_adjustments: list[str] = field(default_factory=list)
     balance_mismatches: list[str] = field(default_factory=list)
     requests_used: int = 0
     stopped_reason: Optional[str] = None
@@ -167,6 +168,7 @@ class SyncResult:
             "tx_added": self.tx_added,
             "full_refetches": self.full_refetches,
             "contacts_not_customer": self.contacts_not_customer,
+            "balance_adjustments": self.balance_adjustments[:50],
             "balance_mismatches": self.balance_mismatches[:50],
             "requests_used": self.requests_used,
             "stopped_reason": self.stopped_reason,
@@ -335,8 +337,12 @@ def _dedup_key(tx_id: str) -> str:
     return f"parasut:{tx_id}"
 
 
+ADJUSTMENT_KEY = "parasut:adj"
+
+
 def _tx_order_key(tx_id: str) -> tuple[int, str]:
-    return (int(tx_id), tx_id) if tx_id.isdigit() else (0, tx_id)
+    # Eşitleme satırı aynı günün en sonunda dursun.
+    return (int(tx_id), tx_id) if tx_id.isdigit() else (10**18, tx_id)
 
 
 # ------------------------------------------------------------ persisting ----
@@ -415,6 +421,44 @@ def _renumber_and_close(db: Session, customer: Customer, upload: StatementUpload
     upload.prepared_date = date.today()
     upload.new_tx_added = len(rows)
     return running
+
+
+def _equalize_to_parasut(
+    db: Session, customer: Customer, upload: StatementUpload, expected: Decimal
+) -> tuple[Decimal, Decimal]:
+    """Hareketlerden çıkan bakiye Paraşüt'ün bakiyesini tutmuyorsa farkı bugünkü tarihli
+    tek bir 'Paraşüt Bakiye Eşitlemesi' satırıyla kapatır. Dönüş: (yeni kapanış, fark)."""
+    db.execute(
+        delete(LedgerTransaction).where(
+            LedgerTransaction.customer_id == customer.id,
+            LedgerTransaction.dedup_key == ADJUSTMENT_KEY,
+        )
+    )
+    db.flush()
+    base = _renumber_and_close(db, customer, upload)
+    diff = expected - base
+    if diff == ZERO:
+        return base, ZERO
+    db.add(
+        LedgerTransaction(
+            customer_id=customer.id,
+            upload_id=upload.id,
+            tx_date=date.today(),
+            due_date=None,
+            line_order=0,
+            title="Paraşüt Bakiye Eşitlemesi",
+            raw_description="Hareketlerden hesaplanan bakiye ile Paraşüt cari bakiyesi arasındaki fark",
+            items_json="[]",
+            category=TransactionCategory.ODEME_AKTARIM.value,
+            invoice_no=None,
+            debit=diff if diff > ZERO else ZERO,
+            credit=-diff if diff < ZERO else ZERO,
+            running_balance=ZERO,
+            dedup_key=ADJUSTMENT_KEY,
+        )
+    )
+    db.flush()
+    return _renumber_and_close(db, customer, upload), diff
 
 
 def _insert_rows(db: Session, customer: Customer, upload: StatementUpload, rows: list[LedgerRow]) -> int:
@@ -588,7 +632,18 @@ def sync_contact(
         result.full_refetches += 1
         full_raw, _, _ = fetch_contact_history(client, contact_id, None)
         closing = apply(full_raw, ZERO, full=True)
-    mismatch = closing is not None and closing != balance * (conn.balance_sign or 1)
+    expected = balance * (conn.balance_sign or 1)
+    if closing is not None and customer is not None and closing != expected:
+        # Paraşüt bakiyesi esas alınır: aradaki farkı tek bir eşitleme satırıyla kapat.
+        closing, diff = _equalize_to_parasut(
+            db, customer, _parasut_upload(db, customer, contact_id), expected
+        )
+        if diff != ZERO:
+            result.balance_adjustments.append(
+                f"{attrs.get('name')}: {diff:+,.2f} ₺ fark Paraşüt bakiyesine eşitlendi"
+                .replace(",", "X").replace(".", ",").replace("X", ".")
+            )
+    mismatch = closing is not None and closing != expected
     if mismatch:
         result.balance_mismatches.append(f"{attrs.get('name')}: Tanaliz {closing} / Paraşüt {balance}")
 

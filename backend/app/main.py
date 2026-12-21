@@ -16,11 +16,11 @@ from app.config import (
     BOOTSTRAP_ADMIN_PASSWORD,
     CORS_ORIGINS,
 )
-from app.core.parser import is_placeholder_vkn
+from app.core.vkn import is_placeholder_vkn
 from app.db.database import Base, SessionLocal, engine
 from app.db.models import User
 from app.services.parasut_sync import reset_stale_running_state
-from app.routers import auth, customers, parasut, statements
+from app.routers import auth, customers, parasut
 
 
 def _ensure_schema_migrations() -> None:
@@ -153,7 +153,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Tanaliz Cari Analiz Motoru",
-    description="Paraşüt PDF Cari Ekstre Doğrulama, FIFO ve 10 Üzerinden Risk Puanlama API",
+    description="Paraşüt API cari senkronu, FIFO ve 10 Üzerinden Risk Puanlama API",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -168,7 +168,6 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(customers.router)
-app.include_router(statements.router)
 app.include_router(parasut.router)
 
 

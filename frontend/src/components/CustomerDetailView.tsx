@@ -11,7 +11,6 @@ import {
   ChevronUp,
   Download,
   FileText,
-  FileUp,
   Hash,
   MapPin,
   Search,
@@ -50,7 +49,6 @@ interface CustomerDetailViewProps {
   userRole: UserRole
   refreshTrigger: number
   onBack: () => void
-  onOpenUploadForCustomer: (id: number, name: string) => void
   onCustomerChanged: () => void
 }
 
@@ -60,7 +58,6 @@ export function CustomerDetailView({
   userRole,
   refreshTrigger,
   onBack,
-  onOpenUploadForCustomer,
   onCustomerChanged,
 }: CustomerDetailViewProps) {
   const [detail, setDetail] = useState<CustomerDetail | null>(null)
@@ -159,19 +156,6 @@ export function CustomerDetailView({
     }
   }
 
-  async function handleDeleteUpload(uploadId: number, filename: string) {
-    if (!window.confirm(`"${filename}" yüklemesini ve satırlarını silmek istiyor musunuz?`)) {
-      return
-    }
-    try {
-      await api.deleteUpload(uploadId)
-      await loadDetail()
-      onCustomerChanged()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Silme işlemi başarısız.')
-    }
-  }
-
   async function handleDeleteCustomer() {
     if (!detail) return
     if (
@@ -223,7 +207,6 @@ export function CustomerDetailView({
     fifo,
     score,
     score_history,
-    uploads,
     transactions,
   } = detail
   const cur = customer.currency
@@ -259,8 +242,8 @@ export function CustomerDetailView({
               Arşivlenmiş Cari
             </span>
           )}
-        {/* Top-right action buttons: Excel, PDF İndir, Ekstre Yükle, Arşivle, Sil */}
-        <div className="grid grid-cols-5 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+        {/* Top-right action buttons: Excel, PDF İndir, Arşivle, Sil */}
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
           <button
             type="button"
             onClick={() => void api.downloadCustomerExcel(customer.id, customer.name)}
@@ -279,15 +262,6 @@ export function CustomerDetailView({
           >
             <FileText className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="sm:hidden">PDF</span><span className="hidden sm:inline">PDF İndir</span>
           </button>
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => onOpenUploadForCustomer(customer.id, customer.name)}
-              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg btn-primary font-semibold text-white cursor-pointer flex-col sm:flex-row h-14 sm:h-9 justify-center text-[11px] sm:text-xs px-1 sm:px-3 sm:px-3.5"
-            >
-              <FileUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="sm:hidden">Ekstre</span><span className="hidden sm:inline">Ekstre Yükle</span>
-            </button>
-          )}
           {canEdit && (
             <button
               type="button"
@@ -735,19 +709,7 @@ Açık Bakiye Yaşı
           </div>
 
           <div className="pt-2 border-t border-neutral-100 text-[11px] text-neutral-500 flex items-center justify-between">
-            <span>
-              {uploads.length} ekstre • {score_history.length} puan kaydı
-            </span>
-            {isAdmin && uploads.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void handleDeleteUpload(uploads[0].id, uploads[0].filename)}
-                className="text-brand-600 hover:underline font-medium cursor-pointer"
-                title={`Son yüklemeyi sil: ${uploads[0].filename}`}
-              >
-                Son PDF&apos;i sil
-              </button>
-            )}
+            <span>Kaynak: Paraşüt • {score_history.length} puan kaydı</span>
           </div>
         </section>
       </div>
