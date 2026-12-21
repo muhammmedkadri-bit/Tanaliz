@@ -347,6 +347,22 @@ def ingest_statement_pdf(
             .first()
         )
 
+    if customer is not None:
+        from app.services.parasut_sync import linked_customer_ids
+
+        if customer.id in linked_customer_ids(db):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "message": (
+                        f"'{customer.name}' Paraşüt'ten otomatik güncelleniyor; "
+                        "hareketlerin iki kez sayılmaması için PDF yüklenmedi."
+                    ),
+                    "code": "PARASUT_LINKED",
+                    "customer_id": customer.id,
+                },
+            )
+
     detected_city = detect_turkish_city(parsed.customer_address, parsed.customer_name)
     is_new_customer = customer is None
     if customer is None:

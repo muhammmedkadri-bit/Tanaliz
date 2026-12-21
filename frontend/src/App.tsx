@@ -16,6 +16,8 @@ import {
   LogOut,
   MapPin,
   Menu,
+  PlugZap,
+  RefreshCw,
   PieChart,
   Search,
   ShieldAlert,
@@ -31,12 +33,13 @@ import { BlacklistView, isBlacklistedCustomer } from './components/BlacklistView
 import { CityAveragesView } from './components/CityAveragesView'
 import { CustomerDetailView } from './components/CustomerDetailView'
 import { DelayedCustomersView, isDelayedCustomer } from './components/DelayedCustomersView'
+import { ParasutView, formatRelativeTr } from './components/ParasutView'
 import { RiskyCustomersView, isRiskyCustomer } from './components/RiskyCustomersView'
 import { UploadDialog } from './components/UploadDialog'
 import { UsersView } from './components/UsersModal'
 import logoUrl from './assets/tantex-logo.png'
 import { Icon3D, PageHeader, StatCard, gradeTone, type IconTone } from './components/ui/Icon3D'
-import type { CustomerSummary, DashboardSummary, User } from './types'
+import type { CustomerSummary, DashboardSummary, ParasutStatus, User } from './types'
 import {
   formatDateTr,
   formatMoney,
@@ -48,7 +51,7 @@ import {
   matchesSearch,
 } from './utils/format'
 
-type NavSection = 'home' | 'customers' | 'delayed' | 'risky' | 'blacklist' | 'cities' | 'users'
+type NavSection = 'home' | 'customers' | 'delayed' | 'risky' | 'blacklist' | 'cities' | 'parasut' | 'users'
 type SortOption =
   | 'score_asc'
   | 'score_desc'
@@ -85,6 +88,9 @@ export function App() {
   const [sortOption, setSortOption] = useState<SortOption>('score_asc')
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [bulkBusy, setBulkBusy] = useState(false)
+  const [parasutStatus, setParasutStatus] = useState<ParasutStatus | null>(null)
+  const [parasutNotice, setParasutNotice] = useState<{ ok: boolean; text: string } | null>(null)
+  const parasutWasRunning = useRef(false)
 
   const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 
@@ -146,6 +152,47 @@ export function App() {
       void loadPortfolio()
     }
   }, [user, refreshCounter])
+
+  // Paraşüt dönüşü (?parasut=connected|denied|error) ve durum sorgusu.
+  useEffect(() => {
+    if (!user) return
+    const params = new URLSearchParams(window.location.search)
+    const flag = params.get('parasut')
+    if (flag) {
+      params.delete('parasut')
+      const qs = params.toString()
+      window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''))
+      setParasutNotice({
+        ok: flag === 'connected',
+        text:
+          flag === 'connected'
+            ? 'Paraşüt bağlandı. Cariler arka planda aktarılıyor.'
+            : flag === 'denied'
+              ? 'Paraşüt bağlantısı iptal edildi.'
+              : 'Paraşüt bağlantısı kurulamadı. Lütfen tekrar deneyin.',
+      })
+      setActiveSection('parasut')
+    }
+    // Bu çağrı, son senkron 24 saati geçtiyse sunucuda otomatik güncellemeyi de başlatır.
+    api.parasutStatus().then(setParasutStatus).catch(() => setParasutStatus(null))
+  }, [user])
+
+  const parasutRunning = parasutStatus?.sync_status === 'running'
+  useEffect(() => {
+    if (!user) return
+    if (parasutRunning) {
+      parasutWasRunning.current = true
+      const t = window.setInterval(() => {
+        api.parasutStatus().then(setParasutStatus).catch(() => undefined)
+      }, 3000)
+      return () => window.clearInterval(t)
+    }
+    if (parasutWasRunning.current) {
+      parasutWasRunning.current = false
+      setRefreshCounter((c) => c + 1)
+    }
+    return undefined
+  }, [user, parasutRunning])
 
   function triggerPageTransition(action: () => void) {
     if (transitionTimerRef.current) {
@@ -350,6 +397,13 @@ export function App() {
     },
     { id: 'cities', label: 'Şehir Ortalamaları', icon: MapPin, tone: 'brand' as const },
     {
+      id: 'parasut',
+      label: 'Paraşüt Bağlantısı',
+      icon: PlugZap,
+      tone: 'brand' as const,
+      hidden: user.role === 'viewer',
+    },
+    {
       id: 'users',
       label: 'Ekip & Yetkiler',
       icon: ShieldCheck,
@@ -408,6 +462,18 @@ export function App() {
             >
               <FileUp className="w-4 h-4" /> PDF Ekstre Yükle
             </button>
+            {parasutStatus?.connected && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('parasut')}
+                className="mt-2 w-full flex items-center justify-center gap-1.5 text-[11.5px] text-neutral-500 hover:text-neutral-800 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${parasutRunning ? 'animate-spin text-brand-600' : ''}`} />
+                {parasutRunning
+                  ? `Paraşüt güncelleniyor ${parasutStatus.sync_total ? `${parasutStatus.sync_done}/${parasutStatus.sync_total}` : '…'}`
+                  : `Paraşüt: ${formatRelativeTr(parasutStatus.last_success_at)} güncellendi`}
+              </button>
+            )}
           </div>
         )}
 
@@ -607,7 +673,30 @@ export function App() {
               <div className="w-10 h-10 rounded-full border-[3px] border-neutral-200 border-t-brand-500 animate-spin" />
               <p className="text-xs font-medium tracking-wide text-neutral-500">Yükleniyor...</p>
             </div>
-          ) : activeSection === 'users' && user.role === 'admin' ? (
+          ) : activeSection === 'parasut' && user.role !== 'viewer' ? (
+            <>
+              {parasutNotice && (
+                <div
+                  role="status"
+                  className={`mb-4 rounded-xl border px-4 py-3 text-[13px] flex items-center justify-between gap-3 ${
+                    parasutNotice.ok
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-brand-200 bg-brand-50 text-brand-800'
+                  }`}
+                >
+                  <span>{parasutNotice.text}</span>
+                  <button type="button" onClick={() => setParasutNotice(null)} aria-label="Kapat" className="cursor-pointer">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              <ParasutView
+                status={parasutStatus}
+                isAdmin={user.role === 'admin'}
+                canSync={canUpload}
+                onStatus={setParasutStatus}
+              />
+            </>          ) : activeSection === 'users' && user.role === 'admin' ? (
             <UsersView currentUser={user} />
           ) : activeSection === 'cities' ? (
             <CityAveragesView

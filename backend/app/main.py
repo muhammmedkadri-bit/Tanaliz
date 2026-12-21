@@ -19,7 +19,8 @@ from app.config import (
 from app.core.parser import is_placeholder_vkn
 from app.db.database import Base, SessionLocal, engine
 from app.db.models import User
-from app.routers import auth, customers, statements
+from app.services.parasut_sync import reset_stale_running_state
+from app.routers import auth, customers, parasut, statements
 
 
 def _ensure_schema_migrations() -> None:
@@ -145,6 +146,8 @@ async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
     _ensure_schema_migrations()
     _bootstrap_admin_from_env()
+    with SessionLocal() as db:
+        reset_stale_running_state(db)
     yield
 
 
@@ -166,6 +169,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(customers.router)
 app.include_router(statements.router)
+app.include_router(parasut.router)
 
 
 @app.get("/api/health")

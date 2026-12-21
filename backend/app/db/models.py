@@ -139,3 +139,47 @@ class ScoreSnapshot(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     customer: Mapped["Customer"] = relationship(back_populates="score_snapshots")
+
+
+class ParasutConnection(Base):
+    """Tek satırlık Paraşüt bağlantı durumu: tokenlar, aylık istek sayacı, senkron durumu."""
+
+    __tablename__ = "parasut_connection"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    access_token: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    access_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_token: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    connected_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    connected_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    oauth_state: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    oauth_verifier: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    oauth_started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    usage_month: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)
+    usage_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    sync_status: Mapped[str] = mapped_column(String(16), default="idle", nullable=False)
+    sync_started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    sync_finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    sync_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    sync_done: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    sync_total: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_result_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    # Paraşüt ekstresindeki yürüyen bakiyenin işareti: +1 borç pozitif, -1 borç negatif, 0 bilinmiyor
+    balance_sign: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class ParasutContact(Base):
+    """Paraşüt carisi ↔ Tanaliz müşterisi eşlemesi ve artımlı senkron durumu."""
+
+    __tablename__ = "parasut_contacts"
+
+    contact_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    customer_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("customers.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    last_balance: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2), nullable=True)
+    last_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    tx_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    balance_mismatch: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

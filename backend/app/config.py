@@ -46,3 +46,22 @@ CORS_ORIGINS = [
 BOOTSTRAP_ADMIN_EMAIL = os.getenv("BOOTSTRAP_ADMIN_EMAIL")
 BOOTSTRAP_ADMIN_PASSWORD = os.getenv("BOOTSTRAP_ADMIN_PASSWORD")
 BOOTSTRAP_ADMIN_NAME = os.getenv("BOOTSTRAP_ADMIN_NAME", "Sistem Yöneticisi")
+
+# --- Paraşüt API entegrasyonu ---
+PARASUT_CLIENT_ID = os.getenv("PARASUT_CLIENT_ID", "").strip()
+PARASUT_CLIENT_SECRET = os.getenv("PARASUT_CLIENT_SECRET", "").strip()
+PARASUT_COMPANY_ID = os.getenv("PARASUT_COMPANY_ID", "").strip()
+PARASUT_REDIRECT_URI = os.getenv(
+    "PARASUT_REDIRECT_URI", "http://localhost:8000/api/parasut/callback"
+).strip()
+PARASUT_AUTH_BASE = os.getenv(
+    "PARASUT_AUTH_BASE", "https://id.parasut.com/realms/parasut/protocol/openid-connect"
+).rstrip("/")
+PARASUT_API_BASE = os.getenv("PARASUT_API_BASE", "https://api.parasut.com/v4").rstrip("/")
+# Paket sınırı (aylık istek). Otomatik senkron %80'de, elle senkron limit - 500'de durur.
+PARASUT_MONTHLY_LIMIT = int(os.getenv("PARASUT_MONTHLY_LIMIT", "25000"))
+PARASUT_AUTO_SYNC_HOURS = int(os.getenv("PARASUT_AUTO_SYNC_HOURS", "24"))
+
+
+def parasut_configured() -> bool:
+    return bool(PARASUT_CLIENT_ID and PARASUT_CLIENT_SECRET and PARASUT_COMPANY_ID)

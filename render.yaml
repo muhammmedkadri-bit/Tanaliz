@@ -12,3 +12,11 @@ services:
         generateValue: true
       - key: TANALIZ_DATA_DIR
         value: /app/data
+      - key: PARASUT_CLIENT_ID
+        sync: false
+      - key: PARASUT_CLIENT_SECRET
+        sync: false
+      - key: PARASUT_COMPANY_ID
+        sync: false
+      - key: PARASUT_REDIRECT_URI
+        sync: false

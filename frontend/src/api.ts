@@ -2,6 +2,7 @@ import type {
   CustomerDetail,
   CustomerSummary,
   DashboardSummary,
+  ParasutStatus,
   UploadResponse,
   User,
   UserRole,
@@ -64,6 +65,11 @@ export function saveFile(file: File) {
 }
 
 export const api = {
+  parasutStatus: () => request<ParasutStatus>('/api/parasut/status'),
+  parasutConnect: () => request<{ authorize_url: string }>('/api/parasut/connect', { method: 'POST' }),
+  parasutSync: (full = false) =>
+    request<ParasutStatus>('/api/parasut/sync', { method: 'POST', body: JSON.stringify({ full }) }),
+  parasutDisconnect: () => request<ParasutStatus>('/api/parasut/disconnect', { method: 'POST' }),
   setupStatus: () => request<{ needs_setup: boolean }>('/api/auth/setup-status'),
   setupAdmin: (payload: { email: string; full_name: string; password: string }) =>
     request<{ access_token: string; user: User }>('/api/auth/setup', {

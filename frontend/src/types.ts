@@ -255,3 +255,32 @@ export interface UploadResponse {
   error_count: number
   results: UploadResultItem[]
 }
+
+export interface ParasutStatus {
+  configured: boolean
+  connected: boolean
+  connected_at: string | null
+  company_id: string | null
+  sync_status: 'idle' | 'running' | 'error'
+  sync_message: string | null
+  sync_done: number
+  sync_total: number
+  sync_started_at: string | null
+  sync_finished_at: string | null
+  last_success_at: string | null
+  last_result: {
+    contacts_total?: number
+    contacts_checked?: number
+    contacts_skipped?: number
+    customers_created?: number
+    customers_updated?: number
+    tx_added?: number
+    full_refetches?: number
+    balance_mismatches?: string[]
+    requests_used?: number
+    stopped_reason?: string | null
+  }
+  linked_customers: number
+  usage: { month: string | null; used: number; limit: number; auto_stop_at: number; manual_stop_at: number }
+  auto_sync_hours: number
+}
