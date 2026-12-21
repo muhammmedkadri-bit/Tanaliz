@@ -6,10 +6,11 @@ import type { User, UserRole } from '../types'
 import { roleLabel } from '../utils/format'
 
 interface UsersViewProps {
+  hideHeader?: boolean
   currentUser: User
 }
 
-export function UsersView({ currentUser }: UsersViewProps) {
+export function UsersView({ currentUser, hideHeader = false }: UsersViewProps) {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [fullName, setFullName] = useState('')
@@ -76,12 +77,14 @@ export function UsersView({ currentUser }: UsersViewProps) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        icon={ShieldCheck}
-        tone="brand"
-        title="Ekip & Yetkiler"
-        description="Ekip üyelerini ekleyin, rollerini ve erişimlerini yönetin."
-      />
+      {!hideHeader && (
+        <PageHeader
+          icon={ShieldCheck}
+          tone="brand"
+          title="Ekip & Yetkiler"
+          description="Ekip üyelerini ekleyin, rollerini ve erişimlerini yönetin."
+        />
+      )}
       <div className="surface p-4 sm:p-6">
         <div className="flex items-center gap-3 mb-5">
           <Icon3D icon={UserPlus} tone="brand" size="sm" variant="soft" />
@@ -146,7 +149,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
           </div>
 
           <div className="flex gap-2 items-end">
-            <div className="flex-1 flex flex-col gap-1">
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
               <label htmlFor="new-user-role" className="text-xs font-semibold text-neutral-600">
                 Yetki Rolü
               </label>
@@ -155,16 +158,16 @@ export function UsersView({ currentUser }: UsersViewProps) {
                 name="role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as UserRole)}
-                className="rounded-lg border border-neutral-300 px-3 py-2 text-sm bg-white"
+                className="w-full min-w-0 rounded-lg border border-neutral-300 px-3 py-2 text-sm bg-white"
               >
-                <option value="analyst">Analist (Yükleme + Limit)</option>
+                <option value="analyst">Analist (Güncelleme + Limit)</option>
                 <option value="viewer">İzleyici (Salt Okunur)</option>
                 <option value="admin">Yönetici (Tam Yetki)</option>
               </select>
             </div>
             <button
               type="submit"
-              className="rounded-lg btn-primary text-white text-sm font-semibold px-4 py-2 cursor-pointer"
+              className="shrink-0 rounded-lg btn-primary text-white text-sm font-semibold px-4 py-2 cursor-pointer"
             >
               Ekle
             </button>
@@ -183,7 +186,7 @@ export function UsersView({ currentUser }: UsersViewProps) {
             Şirket Kullanıcıları ({users.length})
           </h3>
           <p className="text-xs text-neutral-500">
-            Tüm kullanıcılar aynı ortak cari havuzunu görür; yetkiler yalnızca düzenleme/yükleme işlemlerini sınırlar.
+            Tüm kullanıcılar aynı ortak cari havuzunu görür; yetkiler yalnızca düzenleme ve güncelleme işlemlerini sınırlar.
           </p>
         </div>
 

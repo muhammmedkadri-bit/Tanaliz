@@ -41,9 +41,10 @@ interface ParasutViewProps {
   isAdmin: boolean
   canSync: boolean
   onStatus: (s: ParasutStatus) => void
+  hideHeader?: boolean
 }
 
-export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewProps) {
+export function ParasutView({ status, isAdmin, canSync, onStatus, hideHeader = false }: ParasutViewProps) {
   const [busy, setBusy] = useState<null | 'connect' | 'sync' | 'full' | 'disconnect'>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -85,12 +86,14 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        icon={PlugZap}
-        tone="brand"
-        title="Paraşüt Bağlantısı"
-        description="Cari hareketleri Paraşüt'ten otomatik alınır. Uygulama açıldığında son güncellemenin üzerinden 24 saat geçtiyse değişen cariler arka planda güncellenir."
-      />
+      {!hideHeader && (
+        <PageHeader
+          icon={PlugZap}
+          tone="brand"
+          title="Paraşüt Bağlantısı"
+          description="Cari hareketleri Paraşüt'ten otomatik alınır. Uygulama açıldığında son güncellemenin üzerinden 24 saat geçtiyse değişen cariler arka planda güncellenir."
+        />
+      )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-[13px] text-brand-800 flex items-start gap-2">
