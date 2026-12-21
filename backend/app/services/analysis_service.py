@@ -239,6 +239,12 @@ def build_batch_customer_analytics(
     }
 
 
+def _fit_numeric(value: Decimal, precision: int, scale: int = 2) -> Decimal:
+    """Değeri Numeric(precision, scale) sütununa sığacak şekilde sınırla (ör. %25.000 kapatma oranı)."""
+    limit = Decimal(10) ** (precision - scale) - Decimal(1) / (Decimal(10) ** scale)
+    return max(-limit, min(limit, Decimal(value)))
+
+
 def save_score_snapshot(
     db: Session,
     customer: Customer,
@@ -252,15 +258,15 @@ def save_score_snapshot(
         upload_id=upload_id,
         as_of_date=fifo.as_of_date,
         score_out_of_10=score.score_out_of_10,
-        raw_score_out_of_100=score.raw_score_out_of_100,
+        raw_score_out_of_100=_fit_numeric(score.raw_score_out_of_100, 6),
         risk_grade=score.risk_grade,
         data_confidence=score.data_confidence,
         credit_limit=customer.credit_limit,
         credit_limit_status=score.credit_limit_status,
         net_balance=fifo.net_balance,
-        blended_debt_days=fifo.blended_debt_days,
-        brut_borc_kapatma_orani=stats.brut_borc_kapatma_orani,
-        net_tahsilat_orani=stats.net_tahsilat_orani,
+        blended_debt_days=_fit_numeric(fifo.blended_debt_days, 8),
+        brut_borc_kapatma_orani=_fit_numeric(stats.brut_borc_kapatma_orani, 6),
+        net_tahsilat_orani=_fit_numeric(stats.net_tahsilat_orani, 6),
         satis_faturasi_tutari=stats.satis_faturasi_tutari,
         tahsilat_tutari=stats.tahsilat_tutari,
         components_json=json.dumps(

@@ -276,6 +276,7 @@ export interface ParasutStatus {
     customers_updated?: number
     tx_added?: number
     full_refetches?: number
+    contacts_not_customer?: number
     balance_mismatches?: string[]
     requests_used?: number
     stopped_reason?: string | null

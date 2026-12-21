@@ -183,6 +183,11 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
                   {result.customers_created ? `, ${nf.format(result.customers_created)} yeni müşteri` : ''}.
                 </p>
               )}
+              {result.contacts_not_customer ? (
+                <p className="text-[12px] text-neutral-500">
+                  {nf.format(result.contacts_not_customer)} cari satış faturası olmadığı için (pazaryeri, banka vb.) müşteri olarak alınmadı.
+                </p>
+              ) : null}
               {status.sync_message && (
                 <p className={status.sync_status === 'error' ? 'text-brand-700 font-medium' : 'text-amber-700 font-medium'}>
                   {status.sync_message}

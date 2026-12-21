@@ -319,3 +319,48 @@ def test_authorize_url_uses_pkce_and_state(env):
     assert conn.oauth_state and conn.oauth_verifier and len(conn.oauth_verifier) >= 43
     with pytest.raises(pc.ParasutError):
         pc.exchange_code(db, "code", "wrong-state", user_id=None)
+
+
+def test_contact_without_sales_is_not_imported_and_not_refetched(env):
+    db, fake, run = env
+    fake.add_contact("1", "TRENDYOL PAZARYERİ")
+    for i in range(30):
+        fake.add_tx("1", f"2026-11-{1 + i % 28:02d}", "contact_debit", "50000")
+    fake.add_contact("2", "GERÇEK MÜŞTERİ")
+    fake.add_tx("2", "2026-10-01", "sales_invoice", "1000")
+    res = run()
+    assert res.contacts_not_customer == 1
+    names = [c.name for c in db.execute(select(Customer)).scalars()]
+    assert names == ["GERÇEK MÜŞTERİ"]
+    fake.add_tx("1", "2026-12-20", "contact_debit", "10")  # bakiye değişti
+    before = fake.history_calls()
+    run()
+    assert fake.history_calls() == before
+
+
+def test_previously_imported_non_sales_customer_is_pruned(env):
+    db, fake, run = env
+    fake.add_contact("1", "BANKA CARİ")
+    fake.add_tx("1", "2026-10-01", "contact_debit", "1000")
+    # Eski sürümün yaptığı gibi elle müşteri + bağlantı oluştur
+    c = Customer(name="BANKA CARİ", normalized_name="banka cari", currency="TRY")
+    db.add(c)
+    db.flush()
+    db.add(ParasutContact(contact_id="1", customer_id=c.id, name="BANKA CARİ", tx_count=1))
+    db.commit()
+    res = run()
+    assert res.contacts_not_customer >= 1
+    assert db.execute(select(Customer)).scalars().all() == []
+
+
+def test_huge_ratio_does_not_overflow_snapshot(env):
+    db, fake, run = env
+    fake.add_contact("1", "AZ SATIŞ ÇOK TAHSİLAT")
+    fake.add_tx("1", "2026-10-01", "sales_invoice", "10")
+    fake.add_tx("1", "2026-10-02", "contact_debit", "2500000")
+    res = run()
+    assert res.stopped_reason is None and not res.balance_mismatches
+    from app.db.models import ScoreSnapshot
+
+    snap = db.execute(select(ScoreSnapshot)).scalars().first()
+    assert snap is not None and Decimal(snap.brut_borc_kapatma_orani) <= Decimal("9999.99")

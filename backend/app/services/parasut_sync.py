@@ -78,6 +78,9 @@ TYPE_MAP: dict[str, tuple[int, Optional[TransactionCategory], str]] = {
 }
 # Bakiye işaretini öğrenmek için yönünden emin olduğumuz türler.
 SIGN_ANCHOR_TYPES = {"sales_invoice", "sales_export", "sales_refund"}
+SALES_TYPES = {"sales_invoice", "sales_export"}
+# ParasutContact.tx_count için işaret: satış faturası olmayan cari (pazaryeri, banka vb.) → müşteri değil.
+NOT_A_CUSTOMER = -1
 
 
 def _dec(value: Any) -> Optional[Decimal]:
@@ -149,6 +152,7 @@ class SyncResult:
     customers_updated: int = 0
     tx_added: int = 0
     full_refetches: int = 0
+    contacts_not_customer: int = 0
     balance_mismatches: list[str] = field(default_factory=list)
     requests_used: int = 0
     stopped_reason: Optional[str] = None
@@ -162,6 +166,7 @@ class SyncResult:
             "customers_updated": self.customers_updated,
             "tx_added": self.tx_added,
             "full_refetches": self.full_refetches,
+            "contacts_not_customer": self.contacts_not_customer,
             "balance_mismatches": self.balance_mismatches[:50],
             "requests_used": self.requests_used,
             "stopped_reason": self.stopped_reason,
@@ -504,6 +509,9 @@ def sync_contact(
     pc = db.get(ParasutContact, contact_id)
     customer = db.get(Customer, pc.customer_id) if pc and pc.customer_id else None
 
+    if pc is not None and pc.tx_count == NOT_A_CUSTOMER and customer is None and not force_full:
+        result.contacts_skipped += 1
+        return
     if pc is not None and pc.tx_count > 0 and customer is None:
         # Müşteri Tanaliz'de bilerek silinmiş: geri getirme.
         result.contacts_skipped += 1
@@ -560,8 +568,12 @@ def sync_contact(
         result.tx_added += _insert_rows(db, customer, upload, ledger)
         return _renumber_and_close(db, customer, upload)
 
-    if complete and not new_raw:
-        # Hiç hareketi olmayan cari: müşteri oluşturma.
+    not_a_customer = customer is None and not any(r.tx_type in SALES_TYPES for r in new_raw)
+    if not_a_customer:
+        # Hiç hareketi ya da hiç satış faturası olmayan cari (ör. pazaryeri tahsilat hesabı):
+        # müşteri olarak alma, bakiyesi değişse de tekrar sorgulama.
+        if new_raw:
+            result.contacts_not_customer += 1
         closing: Optional[Decimal] = None
     elif complete or known is None:
         closing = apply(new_raw, ZERO, full=True)
@@ -591,11 +603,48 @@ def sync_contact(
     pc.last_balance = balance
     pc.last_synced_at = _utcnow()
     pc.balance_mismatch = mismatch
-    if customer is not None:
+    if not_a_customer and new_raw:
+        pc.tx_count = NOT_A_CUSTOMER
+    elif customer is not None:
         pc.tx_count = db.execute(
             select(func.count(LedgerTransaction.id)).where(LedgerTransaction.customer_id == customer.id)
         ).scalar_one()
     db.commit()
+
+
+def prune_non_sales_customers(db: Session) -> int:
+    """Senkronun oluşturduğu ama hiç satış faturası olmayan müşterileri kaldır (pazaryeri, banka vb.).
+
+    Sadece verisinin tamamı Paraşüt'ten gelen müşterilere dokunur; PDF geçmişi olanlar kalır.
+    """
+    removed = 0
+    links = list(db.execute(select(ParasutContact).where(ParasutContact.customer_id.is_not(None))).scalars())
+    for pc in links:
+        customer = db.get(Customer, pc.customer_id)
+        if customer is None:
+            continue
+        has_sales = db.execute(
+            select(func.count(LedgerTransaction.id)).where(
+                LedgerTransaction.customer_id == customer.id,
+                LedgerTransaction.category == TransactionCategory.SATIS_FATURASI.value,
+            )
+        ).scalar_one()
+        if has_sales:
+            continue
+        foreign_uploads = db.execute(
+            select(func.count(StatementUpload.id)).where(
+                StatementUpload.customer_id == customer.id,
+                StatementUpload.filename != PARASUT_UPLOAD_NAME,
+            )
+        ).scalar_one()
+        if foreign_uploads:
+            continue
+        db.delete(customer)
+        pc.customer_id = None
+        pc.tx_count = NOT_A_CUSTOMER
+        removed += 1
+    db.commit()
+    return removed
 
 
 def run_sync(
@@ -614,6 +663,12 @@ def run_sync(
     conn.sync_total = 0
     db.commit()
 
+    try:
+        result.contacts_not_customer += prune_non_sales_customers(db)
+    except Exception:
+        db.rollback()
+        log.exception("Satışsız cari temizliği başarısız")
+
     client = (client_factory or (lambda s, b: ParasutClient(s, b)))(db, budget_limit)
     status = "idle"
     try:
@@ -629,10 +684,10 @@ def run_sync(
             except (BudgetExceeded, ReauthRequired):
                 db.rollback()
                 raise
-            except ParasutError as exc:
+            except Exception as exc:  # tek bir cari tüm senkronu durdurmasın
                 db.rollback()
                 name = (contact.get("attributes") or {}).get("name")
-                result.balance_mismatches.append(f"{name}: {exc}")
+                result.balance_mismatches.append(f"{name}: aktarılamadı ({str(exc).splitlines()[0][:160]})")
                 log.warning("Paraşüt cari senkronu başarısız: %s (%s)", name, exc)
             conn = get_connection(db)
             conn.sync_done = idx
