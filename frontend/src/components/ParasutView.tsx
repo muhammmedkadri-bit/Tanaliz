@@ -189,6 +189,12 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
                   {nf.format(result.customers_removed ?? 0)} cari silindi.
                 </p>
               ) : null}
+              {result.auto_archived || result.auto_restored ? (
+                <p className="text-[12px] text-neutral-500">
+                  {result.auto_archived ? `${nf.format(result.auto_archived)} müşteri 120 gün hareketsiz ve bakiyesi sıfır olduğu için arşive alındı. ` : ''}
+                  {result.auto_restored ? `${nf.format(result.auto_restored)} müşteri yeniden hareket gördüğü için arşivden çıktı.` : ''}
+                </p>
+              ) : null}
               {result.contacts_not_customer ? (
                 <p className="text-[12px] text-neutral-500">
                   {nf.format(result.contacts_not_customer)} cari satış faturası olmadığı için (pazaryeri, banka vb.) müşteri olarak alınmadı.
@@ -295,6 +301,7 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
         <p>• Bakiyesi değişen caride sadece yeni hareketler okunur (genelde tek istek). Tutarsızlık olursa o carinin ekstresi baştan çekilir.</p>
         <p>• Hareketlerden çıkan bakiye Paraşüt'teki cari bakiyesini tutmazsa Paraşüt esas alınır; fark müşterinin ekstresinde tek bir “Paraşüt Bakiye Eşitlemesi” satırı olarak görünür.</p>
         <p>• Satış faturası olmayan cariler (pazaryeri, banka vb.) müşteri olarak alınmaz.</p>
+        <p>• Son hareketinin üzerinden 120 gün geçmiş ve bakiyesi sıfır olan müşteriler her güncellemeden sonra otomatik arşive alınır; yeniden hareket görünce arşivden kendiliğinden çıkar. Elle arşivden çıkardığınız müşteriye yeni hareket görülene kadar dokunulmaz.</p>
       </div>
     </div>
   )

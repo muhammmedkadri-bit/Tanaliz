@@ -124,6 +124,19 @@ def _ensure_schema_migrations() -> None:
                 )
 
 
+def _ensure_auto_archive_columns() -> None:
+    inspector = inspect(engine)
+    if "customers" not in inspector.get_table_names():
+        return
+    cols = {col["name"] for col in inspector.get_columns("customers")}
+    with engine.begin() as conn:
+        for name in ("auto_archived", "keep_active"):
+            if name not in cols:
+                conn.execute(
+                    text(f"ALTER TABLE customers ADD COLUMN {name} BOOLEAN NOT NULL DEFAULT FALSE")
+                )
+
+
 def _bootstrap_admin_from_env() -> None:
     if not BOOTSTRAP_ADMIN_EMAIL or not BOOTSTRAP_ADMIN_PASSWORD:
         return
@@ -145,6 +158,7 @@ def _bootstrap_admin_from_env() -> None:
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
     _ensure_schema_migrations()
+    _ensure_auto_archive_columns()
     _bootstrap_admin_from_env()
     with SessionLocal() as db:
         reset_stale_running_state(db)

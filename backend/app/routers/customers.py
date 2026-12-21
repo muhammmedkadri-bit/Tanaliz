@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.security import get_current_user, require_roles
+from app.services.auto_archive import mark_manual_archive_change
 from app.db.database import get_db
 from app.db.models import (
     Customer,
@@ -63,6 +64,7 @@ def _format_summary_dict(
         "address": customer.address,
         "city": customer.city,
         "is_archived": bool(customer.is_archived),
+        "auto_archived": bool(customer.auto_archived),
         "currency": customer.currency,
         "credit_limit": float(customer.credit_limit) if customer.credit_limit is not None else None,
         "credit_limit_status": score.credit_limit_status,
@@ -263,10 +265,10 @@ def bulk_customer_action(
     affected = 0
     for c in targets:
         if payload.action == "archive":
-            c.is_archived = True
+            mark_manual_archive_change(c, True)
             affected += 1
         elif payload.action == "unarchive":
-            c.is_archived = False
+            mark_manual_archive_change(c, False)
             affected += 1
         elif payload.action == "delete":
             db.delete(c)
@@ -347,6 +349,7 @@ def get_customer_detail(
             "address": customer.address,
             "city": customer.city,
             "is_archived": bool(customer.is_archived),
+        "auto_archived": bool(customer.auto_archived),
             "currency": customer.currency,
             "credit_limit": (
                 float(customer.credit_limit)
@@ -442,8 +445,8 @@ def update_customer(
         customer.city = None
     elif payload.city is not None:
         customer.city = payload.city.strip() or None
-    if payload.is_archived is not None:
-        customer.is_archived = payload.is_archived
+    if payload.is_archived is not None and payload.is_archived != customer.is_archived:
+        mark_manual_archive_change(customer, payload.is_archived)
     if payload.notes is not None:
         customer.notes = payload.notes
     if payload.clear_credit_limit:

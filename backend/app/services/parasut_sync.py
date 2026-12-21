@@ -156,6 +156,8 @@ class SyncResult:
     balance_adjustments: list[str] = field(default_factory=list)
     pdf_uploads_removed: int = 0
     customers_removed: int = 0
+    auto_archived: int = 0
+    auto_restored: int = 0
     balance_mismatches: list[str] = field(default_factory=list)
     requests_used: int = 0
     stopped_reason: Optional[str] = None
@@ -173,6 +175,8 @@ class SyncResult:
             "balance_adjustments": self.balance_adjustments[:50],
             "pdf_uploads_removed": self.pdf_uploads_removed,
             "customers_removed": self.customers_removed,
+            "auto_archived": self.auto_archived,
+            "auto_restored": self.auto_restored,
             "balance_mismatches": self.balance_mismatches[:50],
             "requests_used": self.requests_used,
             "stopped_reason": self.stopped_reason,
@@ -819,6 +823,14 @@ def run_sync(
 
     if rebuild and result.stopped_reason is None:
         result.customers_removed = remove_empty_unlinked_customers(db)
+
+    try:
+        from app.services.auto_archive import apply_auto_archive
+
+        result.auto_archived, result.auto_restored = apply_auto_archive(db)
+    except Exception:
+        db.rollback()
+        log.exception("Otomatik arşivleme başarısız")
 
     result.requests_used = client.requests_made
     conn = get_connection(db)

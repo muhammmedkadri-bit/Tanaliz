@@ -15,6 +15,7 @@ export interface CustomerSummary {
   address: string | null
   city: string | null
   is_archived: boolean
+  auto_archived?: boolean
   currency: string
   credit_limit: number | null
   credit_limit_status: 'TANIMSIZ' | 'NORMAL' | 'UYARI' | 'ASILDI'
@@ -112,6 +113,7 @@ export interface CustomerDetail {
     address: string | null
     city: string | null
     is_archived: boolean
+    auto_archived?: boolean
     currency: string
     credit_limit: number | null
     notes: string | null
@@ -252,6 +254,8 @@ export interface ParasutStatus {
     balance_adjustments?: string[]
     pdf_uploads_removed?: number
     customers_removed?: number
+    auto_archived?: number
+    auto_restored?: number
     balance_mismatches?: string[]
     requests_used?: number
     stopped_reason?: string | null

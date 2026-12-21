@@ -50,6 +50,10 @@ class Customer(Base):
     currency: Mapped[str] = mapped_column(String(8), default="TRY", nullable=False)
     credit_limit: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2), nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    # 120 gün hareketsiz + sıfır bakiye kuralıyla sistemin arşivlediği cari
+    auto_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Kullanıcı otomatik arşivden elle çıkardı: tekrar hareket görene kadar kural dokunmaz
+    keep_active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)

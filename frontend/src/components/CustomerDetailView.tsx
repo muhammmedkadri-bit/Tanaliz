@@ -239,7 +239,7 @@ export function CustomerDetailView({
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2">
           {customer.is_archived && (
             <span className="inline-flex items-center gap-1 rounded-md bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
-              Arşivlenmiş Cari
+              {customer.auto_archived ? 'Otomatik arşiv · 120 gün hareketsiz, bakiye sıfır' : 'Arşivlenmiş Cari'}
             </span>
           )}
         {/* Top-right action buttons: Excel, PDF İndir, Arşivle, Sil */}
