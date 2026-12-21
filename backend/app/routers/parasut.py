@@ -104,21 +104,27 @@ def parasut_callback(
 
 class SyncRequest(BaseModel):
     full: bool = False
+    # PDF verisini sil + tüm carileri baştan çek (yalnızca yönetici)
+    rebuild: bool = False
 
 
 @router.post("/sync")
 def parasut_sync(
     payload: SyncRequest,
-    _: User = Depends(require_roles("admin", "analyst")),
+    user: User = Depends(require_roles("admin", "analyst")),
     db: Session = Depends(get_db),
 ):
+    if (payload.full or payload.rebuild) and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Baştan çekme yalnızca yönetici yetkisiyle yapılabilir.")
     if not config.parasut_configured() or not pc.is_connected(db):
         raise HTTPException(status_code=400, detail="Paraşüt bağlantısı yok.")
     conn = pc.get_connection(db)
     db.commit()
     if conn.usage_count >= pc.manual_sync_budget():
         raise HTTPException(status_code=429, detail="Bu ayın Paraşüt istek bütçesi doldu.")
-    started = ps.start_background_sync(SessionLocal, manual=True, force_full=payload.full)
+    started = ps.start_background_sync(
+        SessionLocal, manual=True, force_full=payload.full, rebuild=payload.rebuild
+    )
     if not started:
         raise HTTPException(status_code=409, detail="Senkron zaten çalışıyor.")
     return _status_payload(db)

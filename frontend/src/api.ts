@@ -66,8 +66,8 @@ export function saveFile(file: File) {
 export const api = {
   parasutStatus: () => request<ParasutStatus>('/api/parasut/status'),
   parasutConnect: () => request<{ authorize_url: string }>('/api/parasut/connect', { method: 'POST' }),
-  parasutSync: (full = false) =>
-    request<ParasutStatus>('/api/parasut/sync', { method: 'POST', body: JSON.stringify({ full }) }),
+  parasutSync: (opts: { full?: boolean; rebuild?: boolean } = {}) =>
+    request<ParasutStatus>('/api/parasut/sync', { method: 'POST', body: JSON.stringify(opts) }),
   parasutDisconnect: () => request<ParasutStatus>('/api/parasut/disconnect', { method: 'POST' }),
   setupStatus: () => request<{ needs_setup: boolean }>('/api/auth/setup-status'),
   setupAdmin: (payload: { email: string; full_name: string; password: string }) =>

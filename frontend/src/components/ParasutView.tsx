@@ -61,7 +61,7 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
         onStatus(await api.parasutDisconnect())
         return
       }
-      onStatus(await api.parasutSync(kind === 'full'))
+      onStatus(await api.parasutSync(kind === 'full' ? { rebuild: true } : {}))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'İşlem başarısız.')
     } finally {
@@ -183,6 +183,12 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
                   {result.customers_created ? `, ${nf.format(result.customers_created)} yeni müşteri` : ''}.
                 </p>
               )}
+              {result.pdf_uploads_removed || result.customers_removed ? (
+                <p className="text-[12px] text-neutral-500">
+                  {nf.format(result.pdf_uploads_removed ?? 0)} eski PDF kaydı ve Paraşüt&apos;te karşılığı olmayan{' '}
+                  {nf.format(result.customers_removed ?? 0)} cari silindi.
+                </p>
+              ) : null}
               {result.contacts_not_customer ? (
                 <p className="text-[12px] text-neutral-500">
                   {nf.format(result.contacts_not_customer)} cari satış faturası olmadığı için (pazaryeri, banka vb.) müşteri olarak alınmadı.
@@ -233,12 +239,23 @@ export function ParasutView({ status, isAdmin, canSync, onStatus }: ParasutViewP
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm('Tüm carilerin ekstresi baştan çekilecek. Bu, aylık istek bütçesinden yüzlerce istek harcayabilir. Devam edilsin mi?')) void run('full')
+                    if (
+                      window.confirm(
+                        'Sıfırla ve baştan çek:\n\n' +
+                          '• Eski PDF yüklemelerinden gelen tüm kayıtlar silinir.\n' +
+                          "• Tüm carilerin hareketleri Paraşüt'ten baştan çekilir; Tanaliz'de silinmiş cariler de geri gelir.\n" +
+                          "• Paraşüt'te karşılığı olmayan, yalnızca PDF'ten gelmiş cariler silinir.\n" +
+                          '• Kredi limiti, not, şehir ve arşiv bilgileri korunur.\n' +
+                          "• Paraşüt'e hiçbir değişiklik yapılmaz.\n\n" +
+                          'Cari sayısına göre aylık bütçeden birkaç yüz ile birkaç bin arası istek harcar. Devam edilsin mi?'
+                      )
+                    )
+                      void run('full')
                   }}
                   disabled={busy !== null || running}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 cursor-pointer"
                 >
-                  Tümünü Baştan Çek
+                  Sıfırla ve Baştan Çek
                 </button>
               )}
             </div>

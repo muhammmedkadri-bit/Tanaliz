@@ -250,6 +250,8 @@ export interface ParasutStatus {
     full_refetches?: number
     contacts_not_customer?: number
     balance_adjustments?: string[]
+    pdf_uploads_removed?: number
+    customers_removed?: number
     balance_mismatches?: string[]
     requests_used?: number
     stopped_reason?: string | null

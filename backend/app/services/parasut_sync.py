@@ -154,6 +154,8 @@ class SyncResult:
     full_refetches: int = 0
     contacts_not_customer: int = 0
     balance_adjustments: list[str] = field(default_factory=list)
+    pdf_uploads_removed: int = 0
+    customers_removed: int = 0
     balance_mismatches: list[str] = field(default_factory=list)
     requests_used: int = 0
     stopped_reason: Optional[str] = None
@@ -169,6 +171,8 @@ class SyncResult:
             "full_refetches": self.full_refetches,
             "contacts_not_customer": self.contacts_not_customer,
             "balance_adjustments": self.balance_adjustments[:50],
+            "pdf_uploads_removed": self.pdf_uploads_removed,
+            "customers_removed": self.customers_removed,
             "balance_mismatches": self.balance_mismatches[:50],
             "requests_used": self.requests_used,
             "stopped_reason": self.stopped_reason,
@@ -702,13 +706,57 @@ def prune_non_sales_customers(db: Session) -> int:
     return removed
 
 
+def purge_pdf_data(db: Session) -> int:
+    """PDF yüklemelerinden gelen tüm hareketleri ve yükleme kayıtlarını siler.
+
+    Tanaliz'de silinmiş carilerin 'geri getirme' işaretini de kaldırır ki baştan çekmede dönsünler.
+    Dönüş: silinen PDF yükleme sayısı.
+    """
+    pdf_upload_ids = list(
+        db.execute(
+            select(StatementUpload.id).where(StatementUpload.filename != PARASUT_UPLOAD_NAME)
+        ).scalars()
+    )
+    db.execute(delete(LedgerTransaction).where(~LedgerTransaction.dedup_key.startswith("parasut:")))
+    if pdf_upload_ids:
+        db.execute(
+            update(ScoreSnapshot).where(ScoreSnapshot.upload_id.in_(pdf_upload_ids)).values(upload_id=None)
+        )
+        db.execute(delete(StatementUpload).where(StatementUpload.id.in_(pdf_upload_ids)))
+    for pc in db.execute(select(ParasutContact)).scalars():
+        if pc.customer_id is not None and db.get(Customer, pc.customer_id) is None:
+            pc.customer_id = None
+        if pc.customer_id is None and pc.tx_count > 0:
+            pc.tx_count = 0
+    db.commit()
+    return len(pdf_upload_ids)
+
+
+def remove_empty_unlinked_customers(db: Session) -> int:
+    """Hiç hareketi kalmamış ve Paraşüt'te karşılığı olmayan (yalnızca PDF'ten gelmiş) carileri siler."""
+    linked = select(ParasutContact.customer_id).where(ParasutContact.customer_id.is_not(None))
+    with_rows = select(LedgerTransaction.customer_id).distinct()
+    empties = list(
+        db.execute(
+            select(Customer).where(Customer.id.not_in(linked), Customer.id.not_in(with_rows))
+        ).scalars()
+    )
+    for c in empties:
+        db.delete(c)
+    db.commit()
+    return len(empties)
+
+
 def run_sync(
     db: Session,
     budget_limit: int,
     force_full: bool = False,
     client_factory: Optional[Callable[[Session, int], ParasutClient]] = None,
+    rebuild: bool = False,
 ) -> SyncResult:
     result = SyncResult()
+    if rebuild:
+        force_full = True
     conn = get_connection(db)
     conn.sync_status = "running"
     conn.sync_started_at = _utcnow()
@@ -717,6 +765,9 @@ def run_sync(
     conn.sync_done = 0
     conn.sync_total = 0
     db.commit()
+
+    if rebuild:
+        result.pdf_uploads_removed = purge_pdf_data(db)
 
     try:
         result.contacts_not_customer += prune_non_sales_customers(db)
@@ -766,6 +817,9 @@ def run_sync(
     finally:
         client.close()
 
+    if rebuild and result.stopped_reason is None:
+        result.customers_removed = remove_empty_unlinked_customers(db)
+
     result.requests_used = client.requests_made
     conn = get_connection(db)
     conn.sync_status = status
@@ -787,7 +841,9 @@ def sync_running() -> bool:
     return _sync_lock.locked()
 
 
-def start_background_sync(session_factory: Callable[[], Session], manual: bool, force_full: bool = False) -> bool:
+def start_background_sync(
+    session_factory: Callable[[], Session], manual: bool, force_full: bool = False, rebuild: bool = False
+) -> bool:
     """Arka planda senkron başlatır; zaten çalışıyorsa False döner."""
     if not _sync_lock.acquire(blocking=False):
         return False
@@ -799,6 +855,7 @@ def start_background_sync(session_factory: Callable[[], Session], manual: bool, 
                     db,
                     budget_limit=manual_sync_budget() if manual else auto_sync_budget(),
                     force_full=force_full,
+                    rebuild=rebuild,
                 )
         except Exception:
             log.exception("Paraşüt arka plan senkronu başarısız")

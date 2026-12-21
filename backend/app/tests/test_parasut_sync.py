@@ -37,11 +37,12 @@ def env(monkeypatch):
     fake = FakeParasut()
     http = httpx.Client(transport=httpx.MockTransport(fake.handler))
 
-    def run(budget: int = 25000, full: bool = False):
+    def run(budget: int = 25000, full: bool = False, rebuild: bool = False):
         return ps.run_sync(
             db,
             budget_limit=budget,
             force_full=full,
+            rebuild=rebuild,
             client_factory=lambda s, b: pc.ParasutClient(s, b, http=http, sleep=lambda _: None),
         )
 
@@ -269,3 +270,49 @@ def test_balance_difference_is_equalized_to_parasut(env):
     assert sum(1 for r in rows if r.dedup_key == ps.ADJUSTMENT_KEY) == 1
     assert rows[-1].running_balance == Decimal("2157893.73")
     assert res2.full_refetches == 0
+
+
+def test_rebuild_purges_pdf_data_restores_deleted_and_keeps_manual_fields(env):
+    from app.services.analysis_service import normalize_name
+
+    db, fake, run = env
+    fake.add_contact("1", "A CARİ")
+    fake.add_tx("1", "2026-10-01", "sales_invoice", "1000")
+    fake.add_contact("2", "B CARİ")
+    fake.add_tx("2", "2026-10-02", "sales_invoice", "2000")
+    run()
+    a = db.execute(select(Customer).where(Customer.name == "A CARİ")).scalar_one()
+    a.credit_limit = Decimal("5000")
+    a.notes = "elle not"
+    b = db.execute(select(Customer).where(Customer.name == "B CARİ")).scalar_one()
+    db.delete(b)  # kullanıcı silmiş
+    # Paraşüt'te karşılığı olmayan, yalnızca PDF'ten gelmiş bir cari
+    ghost = Customer(name="ESKİ PDF CARİ", normalized_name=normalize_name("ESKİ PDF CARİ"), currency="TRY")
+    db.add(ghost)
+    db.flush()
+    up = StatementUpload(
+        customer_id=ghost.id, filename="eski.pdf", source_hash="p" * 64, page_count=1,
+        reconciliation_passed=True, total_debit=Decimal("1"), total_credit=Decimal("0"),
+        closing_balance=Decimal("1"),
+    )
+    db.add(up)
+    db.flush()
+    db.add(LedgerTransaction(
+        customer_id=ghost.id, upload_id=up.id, tx_date=date(2026, 1, 1), line_order=1,
+        title="Satış Faturası", raw_description="", category="SATIS_FATURASI",
+        debit=Decimal("1"), credit=Decimal("0"), running_balance=Decimal("1"), dedup_key="pdf1",
+    ))
+    db.commit()
+
+    before = fake.history_calls()
+    res = run(rebuild=True)
+    assert res.stopped_reason is None
+    assert fake.history_calls() - before == 2  # iki cari de baştan okundu
+    assert res.pdf_uploads_removed == 1 and res.customers_removed == 1
+    names = sorted(c.name for c in db.execute(select(Customer)).scalars())
+    assert names == ["A CARİ", "B CARİ"]
+    a = db.execute(select(Customer).where(Customer.name == "A CARİ")).scalar_one()
+    assert a.credit_limit == Decimal("5000") and a.notes == "elle not"
+    assert db.execute(
+        select(LedgerTransaction).where(~LedgerTransaction.dedup_key.startswith("parasut:"))
+    ).scalars().all() == []
