@@ -88,6 +88,9 @@ def _format_summary_dict(
         "son_odeme_tarihi": stats.son_odeme_tarihi.isoformat() if stats.son_odeme_tarihi else None,
         "son_tahsilattan_gecen_gun": stats.son_tahsilattan_gecen_gun,
         "son_odemeden_gecen_gun": stats.son_odemeden_gecen_gun,
+        "yeni_borc_baslangici": (
+            stats.yeni_borc_baslangici.isoformat() if stats.yeni_borc_baslangici else None
+        ),
         "ortalama_borc_bakiyesi": float(stats.ortalama_borc_bakiyesi),
         "birakilan_borc_medyani": float(stats.birakilan_borc_medyani),
         "birakilan_borc_ortalamasi": float(stats.birakilan_borc_ortalamasi),

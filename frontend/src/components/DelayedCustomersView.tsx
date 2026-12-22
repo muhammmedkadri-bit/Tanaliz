@@ -115,7 +115,8 @@ export function DelayedCustomersView({
           </div>
           <p className="text-[12.5px] sm:text-[13px] text-neutral-500 mt-0.5 max-w-3xl leading-relaxed">
             Açık borç bakiyesi bulunan ve son ödeme gününün üzerinden{' '}
-            <strong>{DELAYED_MIN_DAYS} günü aşan</strong> aktif müşteriler listelenir.
+            <strong>{DELAYED_MIN_DAYS} günü aşan</strong> aktif müşteriler listelenir. Borcunu
+            sıfırlayanlarda süre, sonraki ilk alıştan başlar.
           </p>
         </div>
 
@@ -284,7 +285,7 @@ export function DelayedCustomersView({
                       }`}
                     >
                       <AlertTriangle className="w-3 h-3 text-amber-500" />
-                      Son Ödemeden: {days} gün
+                      {c.yeni_borc_baslangici ? 'Yeni Borçtan' : 'Son Ödemeden'}: {days} gün
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
                       <MapPin className="w-2.5 h-2.5 text-brand-600" />

@@ -395,7 +395,11 @@ export function CustomerDetailView({
               <span className="text-[11px] text-neutral-600 inline-flex items-center gap-1">
                 {statistics.son_odemeden_gecen_gun !== null ? (
                   <>
-                    <span>Son ödemeden geçen:</span>
+                    <span>
+                      {statistics.yeni_borc_baslangici
+                        ? `Borç sıfırlandı, yeni borç ${formatDateTr(statistics.yeni_borc_baslangici)}:`
+                        : 'Son ödemeden geçen:'}
+                    </span>
                     <span
                       className={
                         isOverdue40
@@ -408,7 +412,7 @@ export function CustomerDetailView({
                     {isOverdue40 && (
                       <AlertTriangle
                         className="w-3.5 h-3.5 text-amber-500 shrink-0"
-                        aria-label="Son ödemeden 40 günden fazla süre geçti"
+                        aria-label="40 günden fazla süredir ödeme yok"
                       />
                     )}
                   </>

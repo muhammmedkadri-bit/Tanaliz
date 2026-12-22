@@ -35,6 +35,7 @@ export interface CustomerSummary {
   son_odeme_tarihi: string | null
   son_tahsilattan_gecen_gun: number | null
   son_odemeden_gecen_gun: number | null
+  yeni_borc_baslangici?: string | null
   ortalama_borc_bakiyesi?: number
   birakilan_borc_medyani?: number
   birakilan_borc_ortalamasi?: number
@@ -151,6 +152,7 @@ export interface CustomerDetail {
     son_odeme_tarihi: string | null
     son_tahsilattan_gecen_gun: number | null
     son_odemeden_gecen_gun: number | null
+    yeni_borc_baslangici?: string | null
     ortalama_borc_bakiyesi: string
     birakilan_borc_medyani: string
     birakilan_borc_ortalamasi: string

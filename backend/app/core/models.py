@@ -147,7 +147,10 @@ class StatementStatistics(BaseModel):
     son_tahsilat_tarihi: Optional[date] = None
     son_odeme_tarihi: Optional[date] = None
     son_tahsilattan_gecen_gun: Optional[int] = None
+    # Borçluyken ödemesiz geçen gün: bakiye sıfırlandıysa sonraki ilk alıştan sayılır
     son_odemeden_gecen_gun: Optional[int] = None
+    # Doluysa sayaç son ödemeden değil, sıfırlanma sonrası bu tarihteki alıştan başlıyor
+    yeni_borc_baslangici: Optional[date] = None
     ortalama_borc_bakiyesi: Decimal = Decimal("0.00")
     birakilan_borc_medyani: Decimal = Decimal("0.00")
     birakilan_borc_ortalamasi: Decimal = Decimal("0.00")

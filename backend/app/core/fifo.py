@@ -20,6 +20,8 @@ from .models import (
 
 TWO_PLACES = Decimal("0.01")
 ZERO = Decimal("0.00")
+# Bu tutara kadar kalan kuruş farkı "borç sıfırlandı" sayılır
+SETTLED_TOLERANCE = Decimal("1.00")
 
 
 @dataclass
@@ -388,9 +390,27 @@ def compute_statement_statistics(
         if last_collection_date is not None
         else None
     )
+    # Borçsuz geçen süre gecikme değildir: bakiye sıfırlandıktan sonra yeni borç
+    # oluştuysa sayaç son ödemeden değil, o borcun başladığı günden işler.
+    debt_start: Optional[date] = None
+    if opening_balance > SETTLED_TOLERANCE:
+        debt_start = statement.period_start or (ordered_txs[0].tx_date if ordered_txs else None)
+    for d in sorted(end_of_day_balances):
+        if end_of_day_balances[d] <= SETTLED_TOLERANCE:
+            debt_start = None
+        elif debt_start is None:
+            debt_start = d
+    yeni_borc_baslangici = (
+        debt_start
+        if debt_start is not None
+        and last_payment_date is not None
+        and debt_start > last_payment_date
+        else None
+    )
+    sayac_baslangici = yeni_borc_baslangici or last_payment_date
     son_odeme_gun = (
-        max(0, (as_of_date - last_payment_date).days)
-        if last_payment_date is not None
+        max(0, (as_of_date - sayac_baslangici).days)
+        if sayac_baslangici is not None
         else None
     )
 
@@ -507,6 +527,7 @@ def compute_statement_statistics(
         son_odeme_tarihi=last_payment_date,
         son_tahsilattan_gecen_gun=son_tahsilat_gun,
         son_odemeden_gecen_gun=son_odeme_gun,
+        yeni_borc_baslangici=yeni_borc_baslangici,
         ortalama_borc_bakiyesi=ortalama_borc,
         birakilan_borc_medyani=birakilan_borc_medyani,
         birakilan_borc_ortalamasi=birakilan_borc_ortalamasi,

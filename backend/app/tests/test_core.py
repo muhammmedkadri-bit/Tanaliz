@@ -15,6 +15,59 @@ from app.core.scoring import compute_customer_score
 
 
 
+def _stats(moves, as_of):
+    """moves: (tarih, borç, alacak)"""
+    txs, bal = [], Decimal("0")
+    for i, (d, debit, credit) in enumerate(moves, start=1):
+        debit, credit = Decimal(debit), Decimal(credit)
+        bal += debit - credit
+        txs.append(
+            ParsedTransaction(
+                line_index=i, page_number=1, tx_date=d, title="x", raw_description="x",
+                category=TransactionCategory.SATIS_FATURASI if debit else TransactionCategory.TAHSILAT,
+                debit=debit, credit=credit, running_balance=bal,
+            )
+        )
+    total_d = sum((t.debit for t in txs), Decimal("0"))
+    total_c = sum((t.credit for t in txs), Decimal("0"))
+    st = ParsedStatement(
+        customer_name="X", page_count=1, source_hash="x", transactions=txs, period_start=txs[0].tx_date, period_end=txs[-1].tx_date,
+        reconciliation=ReconciliationReport(
+            opening_balance=Decimal("0"), computed_total_debit=total_d, computed_total_credit=total_c,
+            computed_closing_balance=bal, passed=True,
+        ),
+    )
+    return compute_statement_statistics(st, as_of)
+
+
+def test_overdue_counter_restarts_after_balance_is_settled():
+    today = date(2026, 12, 22)
+    old = [(date(2025, 12, 26), "50000", "0"), (date(2026, 2, 13), "0", "50000")]
+    # Borcu sıfırladı, dün yeni mal aldı
+    s = _stats(old + [(date(2026, 12, 21), "9700", "0")], today)
+    assert s.son_odemeden_gecen_gun == 1 and s.yeni_borc_baslangici == date(2026, 12, 21)
+    assert s.son_odeme_tarihi == date(2026, 2, 13)
+    assert s.son_tahsilattan_gecen_gun == 312  # puanın kullandığı alan değişmedi
+    # Sonraki alışlar sayacı sıfırlamaz: ilk alıştan işler
+    s = _stats(old + [(date(2026, 11, 1), "100", "0"), (date(2026, 12, 21), "9700", "0")], today)
+    assert s.son_odemeden_gecen_gun == 51
+    # Kuruş farkı kalmışsa da sıfırlanmış sayılır
+    s = _stats([old[0], (date(2026, 2, 13), "0", "49999.50"), (date(2026, 12, 21), "9700", "0")], today)
+    assert s.son_odemeden_gecen_gun == 1
+    # Fazla ödeme (avans) sonrası alış
+    s = _stats([old[0], (date(2026, 2, 13), "0", "51000"), (date(2026, 12, 21), "9700", "0")], today)
+    assert s.son_odemeden_gecen_gun == 1
+
+
+def test_overdue_counter_keeps_running_while_debt_is_open():
+    today = date(2026, 12, 22)
+    s = _stats(
+        [(date(2025, 12, 26), "50000", "0"), (date(2026, 2, 13), "0", "40000"), (date(2026, 12, 21), "9700", "0")],
+        today,
+    )
+    assert s.son_odemeden_gecen_gun == 312 and s.yeni_borc_baslangici is None
+
+
 def test_fifo_advance_credit_and_stale_debt_trap():
     # Scenario: Customer pays 1000 TL advance on Jan 1, gets 600 TL invoice on Jan 11 -> 0 delay days!
     txs_adv = [

@@ -979,7 +979,7 @@ export function App() {
                               icon: Clock,
                               tone: 'brand' as const,
                               count: delayedCount,
-                              hint: 'Son ödemeden 35+ gün geçen borçlular',
+                              hint: '35+ gündür ödeme yapmayan borçlular',
                             },
                             {
                               id: 'risky' as const,
@@ -1296,7 +1296,7 @@ export function App() {
                                 {isOverdue40 && (
                                   <AlertTriangle
                                     className="w-3.5 h-3.5 text-amber-500 shrink-0"
-                                    aria-label="Son ödemeden 40 günden fazla süre geçti"
+                                    aria-label="40 günden fazla süredir ödeme yok"
                                   />
                                 )}
                               </div>
