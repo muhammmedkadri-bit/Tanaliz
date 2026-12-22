@@ -303,7 +303,8 @@ export function ParasutView({ status, isAdmin, canSync, onStatus, hideHeader = f
         <p>• Cari listesi 25'erli sayfalarla alınır; bakiyesi değişmeyen cari için ekstre isteği atılmaz.</p>
         <p>• Bakiyesi değişen caride sadece yeni hareketler okunur (genelde tek istek). Tutarsızlık olursa o carinin ekstresi baştan çekilir.</p>
         <p>• Hareketlerden çıkan bakiye Paraşüt'teki cari bakiyesini tutmazsa Paraşüt esas alınır; fark müşterinin ekstresinde tek bir “Paraşüt Bakiye Eşitlemesi” satırı olarak görünür.</p>
-        <p>• Satış faturası olmayan cariler (pazaryeri, banka vb.) müşteri olarak alınmaz.</p>
+        <p>• Satış faturası olmayan cariler (pazaryeri, banka vb.) müşteri olarak alınmaz; bakiyeleri değişince tek istekle yeniden bakılır, satış faturası kesildiyse müşteri olarak eklenir.</p>
+        <p>• Cariler isimle değil Paraşüt cari numarasıyla takip edilir; Paraşüt'te değişen isim sonraki güncellemede buraya da yansır.</p>
         <p>• Son hareketinin üzerinden 120 gün geçmiş ve bakiyesi sıfır olan müşteriler her güncellemeden sonra otomatik arşive alınır; yeniden hareket görünce arşivden kendiliğinden çıkar. Elle arşivden çıkardığınız müşteriye yeni hareket görülene kadar dokunulmaz.</p>
       </div>
     </div>

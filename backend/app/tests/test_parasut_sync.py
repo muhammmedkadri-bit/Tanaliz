@@ -202,7 +202,7 @@ def test_authorize_url_uses_pkce_and_state(env):
         pc.exchange_code(db, "code", "wrong-state", user_id=None)
 
 
-def test_contact_without_sales_is_not_imported_and_not_refetched(env):
+def test_contact_without_sales_is_not_imported_and_probed_with_one_request(env):
     db, fake, run = env
     fake.add_contact("1", "TRENDYOL PAZARYERİ")
     for i in range(30):
@@ -216,7 +216,45 @@ def test_contact_without_sales_is_not_imported_and_not_refetched(env):
     fake.add_tx("1", "2026-12-20", "contact_debit", "10")  # bakiye değişti
     before = fake.history_calls()
     run()
-    assert fake.history_calls() == before
+    assert fake.history_calls() == before + 1  # 2 sayfalık ekstrenin sadece ilk sayfası
+    run()
+    assert fake.history_calls() == before + 1  # bakiye aynı: istek yok
+    assert len(db.execute(select(Customer)).scalars().all()) == 1
+
+
+def test_customer_paying_before_first_invoice_is_added_later(env):
+    db, fake, run = env
+    fake.add_contact("1", "YENİ MÜŞTERİ")
+    fake.add_tx("1", "2026-12-01", "contact_debit", "1000")
+    run()
+    assert db.execute(select(Customer)).scalars().all() == []
+    fake.add_tx("1", "2026-12-05", "sales_invoice", "5000")
+    res = run()
+    customer = db.execute(select(Customer)).scalar_one()
+    rows = _ledger(db, customer.id)
+    assert res.customers_created == 1 and len(rows) == 2
+    assert rows[-1].running_balance == Decimal("4000")
+
+
+def test_renamed_contact_keeps_customer_and_updates_name(env):
+    db, fake, run = env
+    fake.add_contact("1", "ESKİ DÜKKAN")
+    fake.add_tx("1", "2026-12-01", "sales_invoice", "1000")
+    run()
+    customer = db.execute(select(Customer)).scalar_one()
+    cid = customer.id
+    customer.credit_limit = Decimal("5000")
+    customer.notes = "not"
+    db.commit()
+    fake.contacts["1"]["name"] = "YENİ DÜKKAN"
+    before = fake.history_calls()
+    run()
+    customer = db.execute(select(Customer)).scalar_one()
+    assert customer.id == cid and customer.name == "YENİ DÜKKAN"
+    assert customer.normalized_name == ps._norm_name("YENİ DÜKKAN")
+    assert customer.credit_limit == Decimal("5000") and customer.notes == "not"
+    assert len(_ledger(db, cid)) == 1
+    assert fake.history_calls() == before  # isim değişikliği ek istek harcamaz
 
 
 def test_previously_imported_non_sales_customer_is_pruned(env):

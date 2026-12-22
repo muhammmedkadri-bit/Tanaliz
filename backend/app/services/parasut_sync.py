@@ -251,6 +251,7 @@ def fetch_contact_history(
     client: ParasutClient,
     contact_id: str,
     known_tx_ids: Optional[set[str]] = None,
+    max_pages: Optional[int] = None,
 ) -> tuple[list[RawRow], Optional[Decimal], bool]:
     """Ekstreyi en yeniden geriye okur.
 
@@ -275,6 +276,8 @@ def fetch_contact_history(
         total_pages = int((payload.get("meta") or {}).get("total_pages") or 1)
         if page >= total_pages or not payload.get("data"):
             return new_rows, None, True
+        if max_pages is not None and page >= max_pages:
+            return new_rows, None, False
         page += 1
 
 
@@ -545,6 +548,17 @@ def _rescore(db: Session, customer: Customer, upload: StatementUpload) -> None:
     save_score_snapshot(db, customer, fifo, stats, score, upload_id=upload.id)
 
 
+def _mirror_name(db: Session, pc: ParasutContact, customer: Customer, attrs: dict[str, Any]) -> None:
+    """Paraşüt'te değişen cari ismini müşteriye yansıtır (eşleşme cari numarasıyla, ek istek yok)."""
+    name = str(attrs.get("name") or "").strip()[:255]
+    if not name or (customer.name == name and pc.name == name):
+        return
+    customer.name = name
+    customer.normalized_name = _norm_name(name)
+    pc.name = name
+    db.commit()
+
+
 def sync_contact(
     db: Session,
     client: ParasutClient,
@@ -561,9 +575,22 @@ def sync_contact(
     pc = db.get(ParasutContact, contact_id)
     customer = db.get(Customer, pc.customer_id) if pc and pc.customer_id else None
 
+    if pc is not None and customer is not None:
+        _mirror_name(db, pc, customer, attrs)
+
     if pc is not None and pc.tx_count == NOT_A_CUSTOMER and customer is None and not force_full:
-        result.contacts_skipped += 1
-        return
+        if pc.last_balance == balance:
+            result.contacts_skipped += 1
+            return
+        # Bakiye değişmiş: ilk faturası kesilmiş olabilir (ör. önce avans ödeyen yeni müşteri).
+        # Tek istekle son hareketlere bak; satış yoksa ekstrenin kalanını okuma.
+        recent, _, _ = fetch_contact_history(client, contact_id, None, max_pages=1)
+        if not any(r.tx_type in SALES_TYPES for r in recent):
+            result.contacts_checked += 1
+            pc.last_balance = balance
+            pc.last_synced_at = _utcnow()
+            db.commit()
+            return
     if pc is not None and pc.tx_count > 0 and customer is None:
         # Müşteri Tanaliz'de bilerek silinmiş: geri getirme.
         result.contacts_skipped += 1
@@ -623,7 +650,7 @@ def sync_contact(
     not_a_customer = customer is None and not any(r.tx_type in SALES_TYPES for r in new_raw)
     if not_a_customer:
         # Hiç hareketi ya da hiç satış faturası olmayan cari (ör. pazaryeri tahsilat hesabı):
-        # müşteri olarak alma, bakiyesi değişse de tekrar sorgulama.
+        # müşteri olarak alma; bakiyesi değişirse sync_contact başında tek istekle yeniden bakılır.
         if new_raw:
             result.contacts_not_customer += 1
         closing: Optional[Decimal] = None
