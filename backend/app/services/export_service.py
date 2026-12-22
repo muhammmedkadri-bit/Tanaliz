@@ -327,7 +327,7 @@ def build_customer_report_pdf_bytes(
         <td class="hero-side">
           <table class="kpi-head"><tr>
             <td style="width:30px;"><img src="icons/calendar-clock.png" width="24"/></td>
-            <td class="kpi-label">{"Yeni Borçtan Geçen Süre" if stats.yeni_borc_baslangici else "Son Ödemeden Geçen Süre"}</td>
+            <td class="kpi-label">{"Ödemesiz Geçen Süre" if stats.yeni_borc_baslangici else "Son Ödemeden Geçen Süre"}</td>
           </tr></table>
           <div class="side-value" style="color:{gecen_color};">{f'{gecen} <span class="kpi-unit">gün</span>' if gecen is not None else "—"}</div>
           <div class="kpi-sub">{f"Son ödeme: {_fmt_tr_date(stats.son_odeme_tarihi)}" if stats.son_odeme_tarihi else "Ödeme kaydı yok"}</div>

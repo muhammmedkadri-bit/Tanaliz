@@ -41,6 +41,7 @@ import {
   getCustomerLaneAndReason,
   matchesSearch,
 } from '../utils/format'
+import { DELAYED_MIN_DAYS } from './DelayedCustomersView'
 
 interface CustomerDetailViewProps {
   customerId: number
@@ -215,6 +216,10 @@ export function CustomerDetailView({
     fifo.net_balance > 0 &&
     statistics.son_odemeden_gecen_gun !== null &&
     statistics.son_odemeden_gecen_gun > 40
+  // Borcunu sıfırlayıp yeniden alış yapanda süre yalnızca gecikme oluşunca gösterilir
+  const showPaymentAge =
+    !statistics.yeni_borc_baslangici ||
+    (statistics.son_odemeden_gecen_gun ?? 0) > DELAYED_MIN_DAYS
 
   const filteredTxs = [...transactions]
     .filter((t) => {
@@ -389,38 +394,40 @@ export function CustomerDetailView({
               >
                 {formatMoney(fifo.net_balance, cur)}
               </span>
-              <span className="text-neutral-300" aria-hidden="true">
-                •
-              </span>
-              <span className="text-[11px] text-neutral-600 inline-flex items-center gap-1">
-                {statistics.son_odemeden_gecen_gun !== null ? (
-                  <>
-                    <span>
-                      {statistics.yeni_borc_baslangici
-                        ? `Borç sıfırlandı, yeni borç ${formatDateTr(statistics.yeni_borc_baslangici)}:`
-                        : 'Son ödemeden geçen:'}
-                    </span>
-                    <span
-                      className={
-                        isOverdue40
-                          ? 'font-semibold text-brand-600 animate-overdue-blink'
-                          : 'font-semibold text-neutral-800'
-                      }
-                    >
-                      {statistics.son_odemeden_gecen_gun} gün
-                    </span>
-                    {isOverdue40 && (
-                      <AlertTriangle
-                        className="w-3.5 h-3.5 text-amber-500 shrink-0"
-                        aria-label="40 günden fazla süredir ödeme yok"
-                      />
+              {showPaymentAge && (
+                <>
+                  <span className="text-neutral-300" aria-hidden="true">
+                    •
+                  </span>
+                  <span className="text-[11px] text-neutral-600 inline-flex items-center gap-1">
+                    {statistics.son_odemeden_gecen_gun !== null ? (
+                      <>
+                        <span>
+                          {statistics.yeni_borc_baslangici ? 'Ödemesiz geçen:' : 'Son ödemeden geçen:'}
+                        </span>
+                        <span
+                          className={
+                            isOverdue40
+                              ? 'font-semibold text-brand-600 animate-overdue-blink'
+                              : 'font-semibold text-neutral-800'
+                          }
+                        >
+                          {statistics.son_odemeden_gecen_gun} gün
+                        </span>
+                        {isOverdue40 && (
+                          <AlertTriangle
+                            className="w-3.5 h-3.5 text-amber-500 shrink-0"
+                            aria-label="40 günden fazla süredir ödeme yok"
+                          />
+                        )}
+                      </>
+                    ) : (
+                      'Ödeme kaydı yok'
                     )}
-                  </>
-                ) : (
-                  'Ödeme kaydı yok'
-                )}
-                {fifo.net_balance < 0 ? ' • Avans' : ''}
-              </span>
+                    {fifo.net_balance < 0 ? ' • Avans' : ''}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

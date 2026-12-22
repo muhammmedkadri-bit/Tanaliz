@@ -224,7 +224,11 @@ export function getCustomerLaneAndReason(c: CustomerSummary): CustomerLaneInfo {
     laneReasons.push(`Sınıf ${c.risk_grade} (${c.score_out_of_10.toFixed(2)}/10) olduğu için Kara Liste`)
   }
   if (isDelayed) {
-    laneReasons.push(`${c.yeni_borc_baslangici ? 'Yeni borçtan' : 'Son ödemeden'} ${c.son_odemeden_gecen_gun} gün (>35g) geçtiği için Geciken`)
+    laneReasons.push(
+      c.yeni_borc_baslangici
+        ? `${c.son_odemeden_gecen_gun} gündür (>35g) ödeme yapmadığı için Geciken`
+        : `Son ödemeden ${c.son_odemeden_gecen_gun} gün (>35g) geçtiği için Geciken`
+    )
   }
   if (isLowC) {
     laneReasons.push(`Puanı ${c.score_out_of_10.toFixed(2)} (5,00–6,99) olduğu için Riskli`)

@@ -285,7 +285,7 @@ export function DelayedCustomersView({
                       }`}
                     >
                       <AlertTriangle className="w-3 h-3 text-amber-500" />
-                      {c.yeni_borc_baslangici ? 'Yeni Borçtan' : 'Son Ödemeden'}: {days} gün
+                      {c.yeni_borc_baslangici ? 'Ödemesiz Geçen' : 'Son Ödemeden'}: {days} gün
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
                       <MapPin className="w-2.5 h-2.5 text-brand-600" />
